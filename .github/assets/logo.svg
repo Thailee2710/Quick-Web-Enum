@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="qwe logo"><title>qwe logo</title>
+<defs><linearGradient id="bSwM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3AA39D" stop-opacity="0.6"/><stop offset="1" stop-color="#3AA39D" stop-opacity="0"/></linearGradient></defs>
+<circle cx="256" cy="256" r="256" fill="#0B2230"/>
+<g transform="translate(236 228) scale(1.36)">
+<path d="M0 0L0-100A100 100 0 0 1 86.6-50Z" fill="url(#bSwM)"/>
+<circle r="36" fill="none" stroke="#E6EEF0" stroke-width="7" opacity="0.3"/>
+<circle r="68" fill="none" stroke="#E6EEF0" stroke-width="7" opacity="0.3"/>
+<circle r="100" fill="none" stroke="#3AA39D" stroke-width="29"/>
+<path d="M100 0V142" stroke="#3AA39D" stroke-width="29" stroke-linecap="round"/>
+<circle r="12" fill="#E6EEF0"/>
+<circle cx="33.9" cy="-43.3" r="17" fill="#EDB14A"/>
+</g>
+</svg>

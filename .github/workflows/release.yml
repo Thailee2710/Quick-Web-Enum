@@ -1,0 +1,43 @@
+name: Release
+
+# Builds and publishes a GitHub release with GoReleaser when a v* tag is
+# pushed (e.g. v1.0.0). Only tags trigger it: pull requests, including
+# those from forks, never run this workflow.
+on:
+  push:
+    tags:
+      - "v*"
+
+# Read-only by default; only the release job may write (to create the
+# release and upload assets). It uses the default GITHUB_TOKEN only.
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Actions are pinned to full commit SHAs with the tag in a comment.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history and tags for the changelog
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4" # fixed toolchain for release builds (CI uses go.mod)
+          cache: false # no shared build cache in the job that can write releases
+      - name: Test
+        run: go test -count=1 ./...
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.3 # fixed GoReleaser release (config needs >= v2.8)
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

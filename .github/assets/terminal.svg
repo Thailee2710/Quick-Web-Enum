@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="500" viewBox="0 0 720 500" role="img" aria-label="Terminal: qwe example.com lists findings and prints a scan summary"><title>qwe example.com, terminal output</title>
+<style>:root{--tbg:#0B2230;--tfg:#DCE7EA;--tdim:#7F98A4;--tacc:#3AA39D;--t2:#56C1B8;--t3:#EDB14A;--tl:#1C4357}</style>
+<rect width="720" height="500" rx="14" style="fill:var(--tbg,#0B2230)"/>
+<rect x="0.5" y="0.5" width="719" height="499" rx="13.5" fill="none" style="stroke:var(--tl,#1C4357)"/>
+<path d="M0 46H720" style="stroke:var(--tl,#1C4357)"/>
+<g style="fill:var(--tdim,#7F98A4)" opacity="0.55"><circle cx="24" cy="23" r="5"/><circle cx="42" cy="23" r="5"/><circle cx="60" cy="23" r="5"/></g>
+<g font-family="ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="15">
+<text x="360" y="28" font-size="13" text-anchor="middle" style="fill:var(--tdim,#7F98A4)">qwe</text>
+<text x="28" y="80"><tspan style="fill:var(--tacc,#3AA39D)">$</tspan><tspan x="46.1" style="fill:var(--tfg,#DCE7EA)">qwe example.com</tspan></text>
+<g style="fill:var(--tdim,#7F98A4)">
+<text y="103"><tspan x="28" style="fill:var(--t2,#56C1B8)">200</tspan><tspan x="73.2">84</tspan><tspan x="118.3">text/html</tspan><tspan x="226.7" style="fill:var(--tfg,#DCE7EA)">http://example.com/</tspan><tspan x="506.6">Demo Shop</tspan></text>
+<text y="126"><tspan x="28" style="fill:var(--t3,#EDB14A)">301</tspan><tspan x="73.2">0</tspan><tspan x="226.7" style="fill:var(--tfg,#DCE7EA)">http://example.com/api</tspan><tspan x="506.6">-&gt; /api/</tspan></text>
+<text y="149"><tspan x="28" style="fill:var(--t3,#EDB14A)">301</tspan><tspan x="73.2">0</tspan><tspan x="226.7" style="fill:var(--tfg,#DCE7EA)">http://example.com/backup</tspan><tspan x="506.6">-&gt; /backup/</tspan></text>
+<text y="172"><tspan x="28" style="fill:var(--t2,#56C1B8)">200</tspan><tspan x="73.2">84</tspan><tspan x="118.3">text/html</tspan><tspan x="226.7" style="fill:var(--tfg,#DCE7EA)">http://example.com/index.html</tspan><tspan x="506.6">Demo Shop</tspan></text>
+<text y="195"><tspan x="28" style="fill:var(--t2,#56C1B8)">200</tspan><tspan x="73.2">32</tspan><tspan x="118.3">text/plain</tspan><tspan x="226.7" style="fill:var(--tfg,#DCE7EA)">http://example.com/robots.txt</tspan></text>
+<text y="218"><tspan x="28" style="fill:var(--t3,#EDB14A)">301</tspan><tspan x="73.2">0</tspan><tspan x="226.7" style="fill:var(--tfg,#DCE7EA)">http://example.com/admin</tspan><tspan x="506.6">-&gt; /admin/</tspan></text>
+<text x="28" y="264" font-weight="600" style="fill:var(--tfg,#DCE7EA)">qwe 1.0.0 scan summary</text>
+<text y="287"><tspan x="28">Started:</tspan><tspan x="154.4" style="fill:var(--tfg,#DCE7EA)">2026-12-04 12:50:36</tspan></text>
+<text y="310"><tspan x="28">Duration:</tspan><tspan x="154.4" style="fill:var(--tfg,#DCE7EA)">370ms</tspan></text>
+<text y="333"><tspan x="28">Targets:</tspan><tspan x="154.4" style="fill:var(--tfg,#DCE7EA)">1 (skipped 0)</tspan></text>
+<text y="356"><tspan x="28">Live hosts:</tspan><tspan x="154.4" style="fill:var(--tfg,#DCE7EA)">1 (1 web services)</tspan></text>
+<text y="379"><tspan x="28">Open ports:</tspan><tspan x="154.4" style="fill:var(--tfg,#DCE7EA)">1 (example.com:80)</tspan></text>
+<text y="402"><tspan x="28">Paths:</tspan><tspan x="154.4" style="fill:var(--tfg,#DCE7EA)">5 (2xx=2 3xx=3 401=0 403=0 other=0)</tspan></text>
+<text y="425"><tspan x="28">Soft-404:</tspan><tspan x="154.4" style="fill:var(--tfg,#DCE7EA)">0 filtered</tspan></text>
+<text y="448"><tspan x="28">Requests:</tspan><tspan x="154.4" style="fill:var(--tfg,#DCE7EA)">2006</tspan></text>
+<text y="471"><tspan x="28">Report:</tspan><tspan x="154.4" style="fill:var(--tfg,#DCE7EA)">qwe-out/20261204-125036/report.html</tspan></text>
+</g>
+</g>
+</svg>

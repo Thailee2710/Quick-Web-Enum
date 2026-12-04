@@ -1,142 +1,249 @@
-# Quick Web Enum
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+  <img src=".github/assets/banner-light.svg" alt="qwe — Quick Web Enum">
+</picture>
 
-Quick Web Enum is a lightweight command-line toolkit for **authorized** web reconnaissance. It started as a helper script for scanning ports, probing HTTP/HTTPS endpoints, and checking DNS. Version 2 modernizes the project into a safer Python package with a test suite, predictable CLI commands, and no required runtime dependencies.
+# qwe — Quick Web Enum
 
-> Use this only on systems you own or have explicit permission to assess.
+Find what a web host exposes in one pass: open web ports, live HTTP(S)
+services, hidden paths, and an HTML / CSV / JSON report. Built for authorized
+testing.
 
-## What's new in v2
+[![CI](https://github.com/Thailee2710/Quick-Web-Enum/actions/workflows/ci.yml/badge.svg)](https://github.com/Thailee2710/Quick-Web-Enum/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Thailee2710/Quick-Web-Enum?sort=semver)](https://github.com/Thailee2710/Quick-Web-Enum/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Go 1.27+](https://img.shields.io/badge/go-1.27%2B-00ADD8.svg)](go.mod)
 
-- Replaced the old interactive menu with an `argparse` CLI.
-- Removed unsafe `shell=True` command construction for the built-in scanner.
-- Removed unnecessary runtime dependencies (`numpy`, `configparser`).
-- Added installable console scripts: `quick-web-enum` and `qwc`.
-- Added unit tests for parsing, URL generation, safe output names, and CSV serialization.
-- Added `.gitignore`, `pyproject.toml`, and modern packaging metadata.
-- Kept `python qwc.py ...` as a backward-compatible launcher.
+`qwe` is a fast, single-binary web reconnaissance tool: one command checks
+web ports, probes HTTP(S), discovers paths with soft-404 filtering and writes
+an HTML/JSON/CSV report.
+
+> **Only scan systems you own or have explicit written permission to test.**
+> Use `-scope` so that nothing outside the authorised scope is contacted.
 
 ## Install
 
-### From source
+### macOS and Linux
 
-```bash
-git clone https://github.com/Thailee2710/Quick-Web-Enum.git
-cd Quick-Web-Enum
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
+```sh
+curl -fsSL https://raw.githubusercontent.com/Thailee2710/Quick-Web-Enum/main/install.sh | sh
 ```
 
-For development tools:
+The script picks `qwe_<os>_<arch>.tar.gz` (amd64 or arm64) from the latest
+release, verifies its SHA-256 against `checksums.txt`, and installs `qwe`
+into `~/.local/bin` without `sudo`. If that directory is not in your `PATH`
+it prints the one command to add it. Options (environment variables):
 
-```bash
-python -m pip install -e '.[dev]'
+| Variable | Meaning |
+|----------|---------|
+| `QWE_VERSION=1.0.0` | install that release instead of the latest |
+| `QWE_INSTALL_DIR=/path` | install directory (default `$HOME/.local/bin`) |
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Thailee2710/Quick-Web-Enum/main/install.sh | QWE_VERSION=1.0.0 sh
 ```
 
-If you use `uv`:
+Each release also carries `install.sh` and `install.ps1`. To pin the
+installer itself as well as the binary, take the script from that release:
 
-```bash
-uv venv
-uv pip install -e '.[dev]'
+```sh
+curl -fsSL https://github.com/Thailee2710/Quick-Web-Enum/releases/download/v1.0.0/install.sh | QWE_VERSION=1.0.0 sh
 ```
+
+### Windows (PowerShell 5.1 or 7)
+
+```powershell
+irm https://raw.githubusercontent.com/Thailee2710/Quick-Web-Enum/main/install.ps1 | iex
+```
+
+Installs `qwe.exe` (amd64) into `%LOCALAPPDATA%\Programs\qwe` after checking
+its SHA-256, and adds that directory to your *user* `PATH`. Open a new
+terminal afterwards. `QWE_VERSION` and `QWE_INSTALL_DIR` work as above
+(`$env:QWE_VERSION = "1.0.0"`). To pin both the installer and the binary:
+
+```powershell
+$env:QWE_VERSION = "1.0.0"; irm https://github.com/Thailee2710/Quick-Web-Enum/releases/download/v1.0.0/install.ps1 | iex
+```
+
+### With Go (1.27 or newer)
+
+```sh
+go install github.com/Thailee2710/Quick-Web-Enum/cmd/qwe@latest
+```
+
+### Manual download
+
+Download the archive for your platform and `checksums.txt` from
+[Releases](https://github.com/Thailee2710/Quick-Web-Enum/releases):
+
+| Platform | Archive |
+|----------|---------|
+| macOS Apple silicon | `qwe_darwin_arm64.tar.gz` |
+| macOS Intel | `qwe_darwin_amd64.tar.gz` |
+| Linux x86-64 | `qwe_linux_amd64.tar.gz` |
+| Linux arm64 | `qwe_linux_arm64.tar.gz` |
+| Windows x86-64 | `qwe_windows_amd64.zip` |
+
+Verify the checksum before extracting:
+
+```sh
+grep ' qwe_linux_amd64.tar.gz$' checksums.txt | sha256sum -c -        # Linux
+grep ' qwe_darwin_arm64.tar.gz$' checksums.txt | shasum -a 256 -c -   # macOS
+tar -xzf qwe_linux_amd64.tar.gz qwe && install -m 755 qwe ~/.local/bin/
+```
+
+```powershell
+(Get-FileHash .\qwe_windows_amd64.zip -Algorithm SHA256).Hash.ToLower()
+Select-String 'qwe_windows_amd64.zip' .\checksums.txt   # the two hashes must match
+```
+
+Each archive contains `qwe` (`qwe.exe` on Windows), `LICENSE` and `README.md`.
+
+## Quick start
+
+```sh
+qwe example.com            # full scan of one target (quick profile)
+qwe -l targets.txt         # targets from a file, one per line
+qwe doctor                 # check the installation
+qwe -version               # e.g. "qwe 1.0.0 linux/amd64 go1.27.4"
+```
+
+<img src=".github/assets/terminal.svg" alt="Terminal: qwe example.com lists findings and prints a scan summary" width="720">
 
 ## Commands
 
-### Check HTTP/HTTPS availability
-
-```bash
-quick-web-enum check example.com 10.0.0.1:8080 https://example.com/admin
-```
-
-Output format:
-
 ```text
-status size content-type url title-or-error
+qwe <target...> [flags]          scan (default command)
+qwe <command> [flags] <target...>
 ```
 
-### Resolve DNS and reverse DNS
+| Command | Purpose | Output |
+|---------|---------|--------|
+| `qwe <target...>` / `qwe scan` | web ports → HTTP(S) probe → paths → report | report files + one line per finding |
+| `qwe check` | HTTP(S) availability | `status<TAB>size<TAB>content-type<TAB>url<TAB>title-or-error` |
+| `qwe resolve` | DNS and reverse DNS | `host<TAB>address<TAB>ptr`; failures `ERR<TAB>host<TAB>error` on stderr, exit 1 |
+| `qwe ports` | TCP connect scan of explicit ports | `host:port` per open port |
+| `qwe paths` | wordlist paths with soft-404 filtering | `<out>/<target>.csv` + `summary.csv` |
+| `qwe doctor` | installation check | version, OS/arch, wordlists, output dir, optional tools |
 
-```bash
-quick-web-enum resolve example.com 8.8.8.8
+`qwe -h` shows examples; `qwe <command> -h` lists the flags of a command.
+
+Targets are host names, IPs, `host:port`, `[::1]:8080` or URLs
+(`https://example.com/admin`). `-l file` reads one target per line (`#`
+comments and blank lines are ignored). Duplicates are removed.
+
+### Main flags
+
+| Flag | Default | Meaning | Commands |
+|------|---------|---------|----------|
+| `-l file` | – | read targets from a file | all but doctor |
+| `-scope file` | – | allowed `domain`, `*.domain`, IP, CIDR, one per line; everything else is skipped | scan, check, ports, paths |
+| `-rate n` | 50 | global requests per second, `0` = unlimited | scan, check, ports, paths |
+| `-c n` | 30 | concurrent requests | scan, check, ports, paths |
+| `-timeout t` | 5s (ports: 2s) | seconds (`0.5`) or a duration (`500ms`) | all but doctor |
+| `-profile p` | quick | `quick`: ports 80,443,8080,8443,8000,8888 + small wordlist; `full`: ports 80,443,8080,8443,8000,3000,5000,9000 + common wordlist | scan, paths |
+| `-ports list` | scan: the `-profile` ports; ports: 80,443,8080,8443,8000,3000,5000,9000 | ports/ranges, e.g. `80,443,8000-8010` | scan, ports |
+| `-w file` | embedded | custom path wordlist | scan, paths |
+| `-statuses list` | 200,204,301,302,307,308,401,403 | HTTP statuses kept as findings | scan, paths |
+| `-o dir` | scan: `qwe-out/<YYYYmmdd-HHMMSS>`; paths: `output/endpoints`; doctor: `qwe-out` | output directory (doctor: the directory it checks) | scan, paths, doctor |
+| `-insecure` | off | skip TLS certificate verification | scan, check, paths |
+| `-json` | off | JSON lines on stdout instead of TSV | all but doctor |
+| `-silent` | off | no progress, warnings or summary on stderr | all but doctor |
+
+```sh
+qwe -profile full -scope scope.txt -l targets.txt -rate 20 -c 10
+qwe check example.com 10.0.0.1:8080 https://example.com/admin
+qwe resolve example.com
+qwe ports -ports 80,443,8000-8010 example.com
+qwe paths -w words.txt -o out/ https://example.com
 ```
 
-### Scan explicit TCP ports
+## Output
 
-The built-in port scanner is a conservative TCP connect scanner. It is not a replacement for `masscan`, but it is safe and dependency-free for quick checks.
+A scan writes four files to `qwe-out/<YYYYmmdd-HHMMSS>/` (or `-o dir`):
 
-```bash
-quick-web-enum ports example.com --ports 80,443,8000-8010 --timeout 1
+| File | Content |
+|------|---------|
+| `report.html` | self-contained report: findings per host, filter by status group, search |
+| `findings.json` | summary and every finding |
+| `findings.csv` | `url,status,size,content_type,title_or_error` |
+| `summary.txt` | live hosts, open ports, paths per status group, soft-404 count, duration |
+
+Findings are also printed on stdout as they arrive (TSV, or JSON lines with
+`-json`); progress and the summary go to stderr. An open port that gives no
+HTTP(S) response is listed with the reason, and a port that answers the TLS
+probe with plain HTTP is counted separately (`Plain HTTP:` in the summary,
+`Plain HTTP on TLS port` in `report.html`, `open_ports_plain_http_on_tls` in
+JSON). `Ctrl+C` stops the scan and
+still writes the results gathered so far.
+
+## Safety
+
+- **Scope**: with `-scope`, targets outside the scope are skipped with a
+  warning before any packet is sent, and every connection is checked again
+  on the IP address actually dialled. A name that matches a domain entry may
+  not reach loopback, link-local (including cloud metadata addresses),
+  private, CGNAT and similar internal ranges unless that IP or CIDR is also
+  listed. Without `-scope` nothing is filtered.
+- **Rate limit**: `-rate` is shared by every request and connection of a run.
+- **No redirects followed**: 3xx responses are reported with `-> <Location>`.
+- **No proxy**: proxy environment variables are ignored.
+- TLS certificates are verified unless `-insecure` is given; bodies are read
+  up to 1 MB.
+- Output files are created with mode `0600` in directories with mode `0700`;
+  an existing symlink in place of an output file is refused. Text from
+  targets is cleaned of control characters, and CSV cells that could be read
+  as spreadsheet formulas are prefixed with `'`.
+- Requests carry the User-Agent `qwe/<version>`.
+
+## Build from source
+
+```sh
+git clone https://github.com/Thailee2710/Quick-Web-Enum.git
+cd Quick-Web-Enum
+go build -trimpath -o qwe ./cmd/qwe           # prints "qwe dev ..." for -version
+go build -trimpath -ldflags "-s -w -X github.com/Thailee2710/Quick-Web-Enum/internal/cli.Version=1.0.0" -o qwe ./cmd/qwe
+GOOS=linux GOARCH=arm64 go build -trimpath -o dist/qwe_linux_arm64 ./cmd/qwe
 ```
 
-### Probe common paths
+The standard library is the only dependency; both wordlists are embedded.
 
-```bash
-quick-web-enum paths example.com -w common.txt -o output/endpoints
+### Development
+
+```sh
+go vet ./...
+go test ./...
+go test ./internal/cli -run TestPerfPaths1000 -v -args -qwe.perf   # timing test
 ```
 
-This writes one CSV per target and a combined `summary.csv`.
+Tests only use local servers on 127.0.0.1 and a fake resolver. Releases are
+built by GoReleaser (`.goreleaser.yaml`) from a `v*` tag
+(`.github/workflows/release.yml`).
 
-### Read targets from a file
+To test the install scripts without GitHub, serve a fake release tree
+(`latest/download/…` and `download/v<version>/…`) locally and point the
+scripts at it with `QWE_DOWNLOAD_BASE` (testing only; it replaces
+`https://github.com/Thailee2710/Quick-Web-Enum/releases`):
 
-```bash
-quick-web-enum check -f input/ipNoPort.txt
-quick-web-enum paths -f output/domain.txt -w common.txt -o output/endpoints
+```sh
+QWE_DOWNLOAD_BASE=http://127.0.0.1:8000 QWE_INSTALL_DIR=/tmp/qwe-test sh install.sh
 ```
 
-## Backward compatibility
+## Migrating from v2 (Python)
 
-The old entrypoint still works, but now expects subcommands:
+The Python toolkit (`qwc`, `quick-web-enum`) is replaced by the `qwe` binary;
+the last Python version stays available at the `v2-python` tag.
 
-```bash
-python qwc.py check example.com
-python qwc.py paths example.com -w common.txt
-```
-
-## Suggested external workflow
-
-Quick Web Enum now provides a safe baseline. For deeper authorized assessments, combine it with specialist tools:
-
-- `nmap` for detailed service/version detection.
-- `masscan` for large-scale high-speed port discovery.
-- `ffuf` or `dirsearch` for aggressive content discovery.
-
-Example handoff:
-
-```bash
-quick-web-enum ports example.com --ports 80,443,8080,8443
-quick-web-enum paths example.com -w common.txt -o output/endpoints
-nmap -sV -Pn -p 80,443 example.com
-```
-
-## Development
-
-Run tests:
-
-```bash
-python -m pytest
-```
-
-Run lint:
-
-```bash
-ruff check .
-```
-
-Run a security sanity scan:
-
-```bash
-bandit -q -r quick_web_enum qwc.py
-```
-
-## Repository layout
-
-```text
-quick_web_enum/     Modern package and CLI
-tests/              Unit tests
-qwc.py              Backward-compatible launcher
-common.txt          Small sample wordlist
-input/              Example input files
-output/             Runtime output directory placeholder
-```
+- `qwc check|resolve|ports|paths …` → `qwe check|resolve|ports|paths …`, with
+  the same stdout formats and the same CSV header.
+- Flags use one dash: `-timeout`, `-ports`, `-statuses`, `-insecure`
+  (`--timeout` still works). `--input-file`/`-f` → `-l` (`-f` is kept as an
+  alias), `--wordlist` → `-w`, `--output-dir` → `-o`.
+- New: `qwe <target>` runs the whole pipeline and writes a report; `-scope`,
+  `-rate`, `-c`, `-json`, `doctor`.
+- Changed: redirects are reported, not followed; `paths` uses the first live
+  scheme only and filters soft-404 responses; the default `paths` wordlist is
+  the embedded `small` list (`-profile full` for `common`).
 
 ## License
 

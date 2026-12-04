@@ -1,1 +1,0 @@
-"""Legacy rpchecker compatibility package."""

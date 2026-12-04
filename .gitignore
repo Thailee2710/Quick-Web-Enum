@@ -1,22 +1,17 @@
-.venv/
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.ruff_cache/
-.coverage
-htmlcov/
+# Go build output
+/qwe
+/qwe.exe
 dist/
 build/
-*.egg-info/
+*.test
+*.out
 
 # Runtime scan outputs
-output/*
-!output/.gitkeep
+qwe-out/
+output/
 *.csv
 *.jsonl
 *.log
-uv.lock
 
 # Local config overrides
 .env
-config.local.ini

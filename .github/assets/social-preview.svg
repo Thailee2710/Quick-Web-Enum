@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="qwe, Quick Web Enum. Find what a web host exposes, in one pass."><title>qwe social preview</title>
+<defs>
+<linearGradient id="bSwS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3AA39D" stop-opacity="0.55"/><stop offset="1" stop-color="#3AA39D" stop-opacity="0"/></linearGradient>
+<linearGradient id="bSwS2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3AA39D" stop-opacity="0.6"/><stop offset="1" stop-color="#3AA39D" stop-opacity="0"/></linearGradient>
+<radialGradient id="bGlow" cx="1010" cy="330" r="520" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#123447"/><stop offset="1" stop-color="#0B2230"/></radialGradient>
+</defs>
+<rect width="1280" height="640" fill="url(#bGlow)"/>
+<g fill="none" stroke="#3AA39D" stroke-width="2">
+<circle cx="1010" cy="330" r="74" opacity="0.30"/><circle cx="1010" cy="330" r="148" opacity="0.27"/><circle cx="1010" cy="330" r="222" opacity="0.24"/><circle cx="1010" cy="330" r="296" opacity="0.21"/><circle cx="1010" cy="330" r="370" opacity="0.18"/><circle cx="1010" cy="330" r="444" opacity="0.15"/><circle cx="1010" cy="330" r="518" opacity="0.12"/><circle cx="1010" cy="330" r="592" opacity="0.09"/><circle cx="1010" cy="330" r="666" opacity="0.06"/>
+</g>
+<g transform="translate(1010 330) scale(2)">
+<path d="M0 0L0-100A100 100 0 0 1 86.6-50Z" fill="url(#bSwS)"/>
+<circle r="36" fill="none" stroke="#E6EEF0" stroke-width="3" opacity="0.3"/>
+<circle r="68" fill="none" stroke="#E6EEF0" stroke-width="3" opacity="0.3"/>
+<circle r="100" fill="none" stroke="#3AA39D" stroke-width="15"/>
+<path d="M100 0V142" stroke="#3AA39D" stroke-width="15" stroke-linecap="round"/>
+<circle r="7" fill="#E6EEF0"/>
+<circle cx="33.9" cy="-43.3" r="10" fill="#EDB14A"/>
+</g>
+<g fill="#EDB14A"><circle cx="1090" cy="92" r="8"/><circle cx="1130" cy="545" r="8"/><circle cx="840" cy="600" r="8"/></g>
+<g fill="none" stroke="#EDB14A" stroke-width="2" opacity="0.5"><circle cx="1090" cy="92" r="18"/><circle cx="1130" cy="545" r="18"/><circle cx="840" cy="600" r="18"/></g>
+<g font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="20" font-weight="500" fill="#BFD0D6">
+<text x="1116" y="99">/admin</text><text x="1130" y="587" text-anchor="middle">/api</text><text x="866" y="607">/backup</text>
+</g>
+<g transform="translate(130 196) scale(0.44)">
+<path d="M0 0L0-100A100 100 0 0 1 86.6-50Z" fill="url(#bSwS2)"/>
+<circle r="100" fill="none" stroke="#3AA39D" stroke-width="25"/>
+<path d="M100 0V142" stroke="#3AA39D" stroke-width="25" stroke-linecap="round"/>
+<circle r="12" fill="#E6EEF0"/>
+<circle cx="33.9" cy="-43.3" r="16" fill="#EDB14A"/>
+</g>
+<g transform="translate(84.5 154) scale(2.1)" fill="none" stroke="#E6EEF0" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(55 0)" d="M0 0L9.5 40L20 7L30.5 40L40 0"/><path transform="translate(110 0)" d="M0 20H40A20 20 0 1 0 34.14 34.14"/></g>
+<g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<text x="88" y="320" font-size="24" font-weight="600" letter-spacing="7" fill="#9DB4BE">QUICK WEB ENUM</text>
+<text x="88" y="420" font-size="40" font-weight="600" fill="#E6EEF0">Find what a web host exposes,</text>
+<text x="88" y="470" font-size="40" font-weight="600" fill="#E6EEF0">in one pass.</text>
+<text x="88" y="548" font-size="22" fill="#7F98A4">ports · HTTP(S) probe · hidden paths · HTML / CSV / JSON report</text>
+</g>
+</svg>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src QWE_STYLE_SHA256; script-src QWE_SCRIPT_SHA256; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233AA39D' stop-opacity='.6'/%3E%3Cstop offset='1' stop-color='%233AA39D' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='256' cy='256' r='256' fill='%230B2230'/%3E%3Cg transform='translate(236 228) scale(1.36)'%3E%3Cpath d='M0 0L0-100A100 100 0 0 1 86.6-50Z' fill='url(%23g)'/%3E%3Ccircle r='36' fill='none' stroke='%23E6EEF0' stroke-width='7' opacity='.3'/%3E%3Ccircle r='68' fill='none' stroke='%23E6EEF0' stroke-width='7' opacity='.3'/%3E%3Ccircle r='100' fill='none' stroke='%233AA39D' stroke-width='29'/%3E%3Cpath d='M100 0V142' stroke='%233AA39D' stroke-width='29' stroke-linecap='round'/%3E%3Ccircle r='12' fill='%23E6EEF0'/%3E%3Ccircle cx='33.9' cy='-43.3' r='17' fill='%23EDB14A'/%3E%3C/g%3E%3C/svg%3E">
+<title>qwe report</title>
+<style>
+:root{--bg:#fff;--fg:#1d1f23;--muted:#5d6470;--line:#e3e6ea;--chip:#f2f4f7;--accent:#2457c5;--ok:#1d7a3a;--redir:#8a5a00;--auth:#9b2c9b;--deny:#b3261e;--err:#6b6f76}
+@media (prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e6e8eb;--muted:#a0a6b0;--line:#2b2f35;--chip:#22262b;--accent:#7aa2ff;--ok:#6fd08c;--redir:#f0b44c;--auth:#e08ae0;--deny:#ff8a80;--err:#9aa0a8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}
+h2{font-size:15px;margin:20px 0 6px;word-break:break-all}
+.meta{color:var(--muted);margin:0 0 12px}
+.summary{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:0;list-style:none}
+.summary li{background:var(--chip);border-radius:6px;padding:6px 10px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+button{font:inherit;background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
+input[type=search]{font:inherit;flex:1 1 220px;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td.url{word-break:break-all;min-width:240px}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+a{color:var(--accent)}
+.s-2xx{color:var(--ok)}.s-3xx{color:var(--redir)}.s-401{color:var(--auth)}.s-403{color:var(--deny)}.s-err{color:var(--err)}
+.kind{font-size:11px;color:var(--muted);white-space:nowrap;word-break:normal}
+.empty{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>qwe report</h1>
+<p class="meta">qwe {{.Summary.Version}} · started {{.Summary.Started.Format "2006-01-02 15:04:05"}} · {{printf "%.2f" .Summary.Duration.Seconds}}s{{if .Summary.Interrupted}} · interrupted, partial results{{end}}</p>
+<ul class="summary">
+<li>Targets: {{.Summary.Targets}} (skipped {{.Summary.Skipped}})</li>
+<li>Live hosts: {{.Summary.LiveHosts}}</li>
+<li>Open ports: {{len .Summary.OpenPorts}}</li>
+<li>Paths (base URL rows not counted): {{range $i, $g := .Paths}}{{if $i}} · {{end}}{{$g.Group}} {{$g.N}}{{end}}</li>
+<li>Base URL rows (incl. open ports without HTTP): {{.Base}}</li>
+{{if .Summary.NoHTTP}}<li>Open ports without HTTP response: {{.Summary.NoHTTP}}</li>
+{{end}}{{if .Summary.PlainTLS}}<li>Plain HTTP on TLS port: {{.Summary.PlainTLS}}</li>
+{{end}}<li>Soft-404 filtered: {{.Summary.Filtered}}</li>
+<li>Requests: {{.Summary.Requests}}</li>
+</ul>
+<div class="controls" role="toolbar" aria-label="Filter rows">
+<button type="button" data-filter="all" aria-pressed="true">all rows ({{.Rows}})</button>
+<button type="button" data-filter="base" aria-pressed="false">base URLs ({{.Base}})</button>
+{{range .Paths}}<button type="button" data-filter="{{.Group}}" aria-pressed="false">paths {{.Group}} ({{.N}})</button>
+{{end}}<input id="q" type="search" placeholder="Search URL, title, type…" aria-label="Search">
+</div>
+{{if not .Hosts}}<p class="empty">No findings.</p>{{end}}
+{{range .Hosts}}<section class="host">
+<h2>{{.Host}}</h2>
+<div class="tablewrap"><table>
+<thead><tr><th>Status</th><th>Size</th><th>Content-Type</th><th>URL</th><th>Title / redirect / error</th></tr></thead>
+<tbody>
+{{range .Findings}}<tr data-group="{{rowGroup .}}">
+<td class="s-{{group .}}">{{.StatusText}}</td>
+<td class="num">{{.Size}}</td>
+<td>{{.ContentType}}</td>
+<td class="url"><a href="{{.URL}}" rel="noopener noreferrer" target="_blank">{{.URL}}</a>{{if eq .Kind "base"}} <span class="kind">base</span>{{else if plainTLS .}} <span class="kind">plain HTTP on TLS</span>{{else if eq .Kind "port"}} <span class="kind">open port, no HTTP</span>{{end}}</td>
+<td>{{.Detail}}</td>
+</tr>
+{{end}}</tbody>
+</table></div>
+</section>
+{{end}}
+</main>
+<script>
+(function () {
+  var active = "all", q = "";
+  var rows = Array.prototype.slice.call(document.querySelectorAll("tr[data-group]"));
+  var buttons = Array.prototype.slice.call(document.querySelectorAll("button[data-filter]"));
+  var sections = Array.prototype.slice.call(document.querySelectorAll("section.host"));
+  function apply() {
+    rows.forEach(function (r) {
+      var ok = (active === "all" || r.getAttribute("data-group") === active) &&
+        (q === "" || r.textContent.toLowerCase().indexOf(q) !== -1);
+      r.hidden = !ok;
+    });
+    sections.forEach(function (s) {
+      s.hidden = s.querySelector("tr[data-group]:not([hidden])") === null;
+    });
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      active = b.getAttribute("data-filter");
+      buttons.forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      apply();
+    });
+  });
+  document.getElementById("q").addEventListener("input", function (e) {
+    q = e.target.value.toLowerCase();
+    apply();
+  });
+})();
+</script>
+</body>
+</html>

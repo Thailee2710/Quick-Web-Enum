@@ -1,0 +1,65 @@
+# GoReleaser v2 configuration for qwe (written for GoReleaser >= v2.8).
+# Run by .github/workflows/release.yml when a tag v* is pushed.
+# Local dry run (needs goreleaser installed): goreleaser release --snapshot --clean
+version: 2
+
+project_name: qwe
+
+builds:
+  - id: qwe
+    main: ./cmd/qwe
+    binary: qwe
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      # .Version is the tag without its leading "v" (v1.0.0 -> 1.0.0), so
+      # "qwe -version" prints "qwe 1.0.0 <os>/<arch> <go version>".
+      - -s -w -X github.com/Thailee2710/Quick-Web-Enum/internal/cli.Version={{ .Version }}
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: qwe
+    ids: [qwe]
+    # No version in the name: .../releases/latest/download/qwe_<os>_<arch>.tar.gz
+    # always points at the newest release (install.sh and install.ps1 rely on it).
+    name_template: "qwe_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    wrap_in_directory: false
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^chore:"
+      - "^test:"
+
+release:
+  github:
+    owner: Thailee2710
+    name: Quick-Web-Enum
+  draft: false
+  prerelease: auto
+  # Attach the install scripts so that a release can be installed with the
+  # script from that same release (see README, "pin the installer").
+  extra_files:
+    - glob: ./install.sh
+    - glob: ./install.ps1
