@@ -238,6 +238,36 @@ func TestPortsFormatFiles(t *testing.T) {
 	}
 }
 
+func TestHTMLForEveryCommand(t *testing.T) {
+	srv, _ := site(t, "Trang chủ <b>")
+	words := writeFile(t, "w.txt", "admin\n")
+	for _, c := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"check", hostport(srv)}, []string{" · check · ", "<th>title_or_error</th>", "Trang chủ &lt;b&gt;"}},
+		{[]string{"resolve", "allowed.test"}, []string{" · resolve · ", "<th>ptr</th>", "<td>localhost</td>"}},
+		{[]string{"ports", "-ports", port(srv), "127.0.0.1"}, []string{" · ports · ", "<th>state</th>", "<td>open</td>"}},
+		{[]string{"paths", "-w", words, "http://" + hostport(srv)}, []string{" · paths · ", "<td>Admin</td>"}},
+	} {
+		out := t.TempDir()
+		args := append(c.args, "-format", "html", "-o", out)
+		r := run(args...)
+		if r.code != 0 {
+			t.Fatalf("%v: %+v", args, r)
+		}
+		if got := strings.Join(dirFiles(t, out), ","); got != "report.html" {
+			t.Fatalf("%v: files %s", args, got)
+		}
+		b, _ := os.ReadFile(filepath.Join(out, "report.html"))
+		for _, w := range append(c.want, "<h1>qwe report</h1>", "Content-Security-Policy") {
+			if !strings.Contains(string(b), w) {
+				t.Errorf("%v: report.html lacks %q", args, w)
+			}
+		}
+	}
+}
+
 func TestPathsFormatFiles(t *testing.T) {
 	srv, _ := site(t, "x")
 	words := writeFile(t, "words.txt", "admin\nlogin\nprivate\nold\nmissing\n")

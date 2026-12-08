@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src QWE_STYLE_SHA256; script-src QWE_SCRIPT_SHA256; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+QWE_FAVICON_LINK
+<title>qwe report</title>
+<style>
+:root{--bg:#fff;--fg:#1d1f23;--muted:#5d6470;--line:#e3e6ea;--chip:#f2f4f7;--accent:#2457c5;--ok:#1d7a3a;--redir:#8a5a00;--auth:#9b2c9b;--deny:#b3261e;--err:#6b6f76}
+@media (prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e6e8eb;--muted:#a0a6b0;--line:#2b2f35;--chip:#22262b;--accent:#7aa2ff;--ok:#6fd08c;--redir:#f0b44c;--auth:#e08ae0;--deny:#ff8a80;--err:#9aa0a8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}
+h2{font-size:15px;margin:20px 0 6px;word-break:break-all}
+.meta{color:var(--muted);margin:0 0 12px}
+.summary{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:0;list-style:none}
+.summary li{background:var(--chip);border-radius:6px;padding:6px 10px;word-break:break-word}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+input[type=search]{font:inherit;flex:1 1 220px;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-word}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td.url{word-break:break-all;min-width:240px}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+a{color:var(--accent)}
+.s-2xx{color:var(--ok)}.s-3xx{color:var(--redir)}.s-401{color:var(--auth)}.s-403{color:var(--deny)}.s-err{color:var(--err)}
+.empty{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>qwe report</h1>
+<p class="meta">qwe {{.Version}} · {{.Command}} · started {{.Started.Format "2006-01-02 15:04:05"}} · {{printf "%.2f" .Duration.Seconds}}s · {{.Targets}} targets{{if .Interrupted}} · interrupted, partial results{{end}}</p>
+<ul class="summary">
+<li>Rows: {{.RowCount}}</li>
+{{range .Stats}}<li>{{.Label}}: {{.Value}}</li>
+{{end}}</ul>
+<div class="controls">
+<input id="q" type="search" placeholder="Search rows…" aria-label="Search">
+</div>
+{{if not .Hosts}}<p class="empty">No results.</p>{{end}}
+{{range .Hosts}}<section class="host">
+<h2>{{.Host}}</h2>
+<div class="tablewrap"><table>
+<thead><tr>{{range $.Columns}}<th>{{.Name}}</th>{{end}}</tr></thead>
+<tbody>
+{{range .Rows}}{{$g := .Group}}<tr data-row>
+{{range $i, $v := .Cells}}{{with index $.Columns $i}}{{if eq .Kind "url"}}<td class="url">{{if isHTTP $v}}<a href="{{$v}}" rel="noopener noreferrer" target="_blank">{{$v}}</a>{{else}}{{$v}}{{end}}</td>{{else if and (eq .Kind "status") $g}}<td class="s-{{$g}}">{{$v}}</td>{{else if eq .Kind "num"}}<td class="num">{{$v}}</td>{{else}}<td>{{$v}}</td>{{end}}{{end}}{{end}}
+</tr>
+{{end}}</tbody>
+</table></div>
+</section>
+{{end}}
+</main>
+<script>
+(function () {
+  var rows = Array.prototype.slice.call(document.querySelectorAll("tr[data-row]"));
+  var sections = Array.prototype.slice.call(document.querySelectorAll("section.host"));
+  document.getElementById("q").addEventListener("input", function (e) {
+    var q = e.target.value.toLowerCase();
+    rows.forEach(function (r) {
+      r.hidden = q !== "" && r.textContent.toLowerCase().indexOf(q) === -1;
+    });
+    sections.forEach(function (s) {
+      s.hidden = s.querySelector("tr[data-row]:not([hidden])") === null;
+    });
+  });
+})();
+</script>
+</body>
+</html>
