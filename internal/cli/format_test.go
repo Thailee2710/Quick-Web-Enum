@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -265,6 +266,42 @@ func TestHTMLForEveryCommand(t *testing.T) {
 				t.Errorf("%v: report.html lacks %q", args, w)
 			}
 		}
+	}
+}
+
+func TestPDFForEveryCommand(t *testing.T) {
+	srv, _ := site(t, "Tiếng Việt 中文 😀")
+	words := writeFile(t, "w.txt", "admin\n")
+	for _, args := range [][]string{
+		{hostport(srv), "-w", words},
+		{"check", hostport(srv)},
+		{"resolve", "allowed.test"},
+		{"ports", "-ports", port(srv), "127.0.0.1"},
+		{"paths", "-w", words, "http://" + hostport(srv)},
+	} {
+		out := t.TempDir()
+		args := append(args, "-format", "pdf", "-o", out)
+		r := run(args...)
+		if r.code != 0 || strings.Contains(r.stderr, "PDF export failed") {
+			t.Fatalf("%v: %+v", args, r)
+		}
+		if got := strings.Join(dirFiles(t, out), ","); got != "report.pdf" {
+			t.Fatalf("%v: files %s", args, got)
+		}
+		b, _ := os.ReadFile(filepath.Join(out, "report.pdf"))
+		if !strings.HasPrefix(string(b), "%PDF-") || !strings.HasSuffix(strings.TrimRight(string(b), "\r\n"), "%%EOF") {
+			t.Errorf("%v: not a PDF", args)
+		}
+	}
+}
+
+func TestWarnPDF(t *testing.T) {
+	var e strings.Builder
+	con := &console{stdout: &e, stderr: &e, silent: true}
+	warnPDF(con, nil)
+	warnPDF(con, errors.New("internal error:\n boom"))
+	if got := e.String(); got != "qwe: warning: PDF export failed: internal error: boom (use -format html)\n" {
+		t.Fatalf("got %q", got)
 	}
 }
 

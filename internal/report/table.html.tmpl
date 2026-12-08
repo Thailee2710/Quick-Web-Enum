@@ -22,10 +22,12 @@ h2{font-size:15px;margin:20px 0 6px;word-break:break-all}
 input[type=search]{font:inherit;flex:1 1 220px;min-width:0;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
 .tablewrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
-th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-word}
-th{color:var(--muted);font-weight:600;font-size:12px}
-td.url{word-break:break-all;min-width:240px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;white-space:nowrap}
+td{overflow-wrap:anywhere}
+td.url{word-break:break-all;width:40%;min-width:240px}
 td.num{text-align:right;font-variant-numeric:tabular-nums}
+td.num,td[class^="s-"]{white-space:nowrap}
 a{color:var(--accent)}
 .s-2xx{color:var(--ok)}.s-3xx{color:var(--redir)}.s-401{color:var(--auth)}.s-403{color:var(--deny)}.s-err{color:var(--err)}
 .empty{color:var(--muted)}
