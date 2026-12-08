@@ -70,8 +70,9 @@ var cmdPorts = command{
 
 var cmdPaths = command{
 	name: "paths",
-	summary: "Probe wordlist paths on the live scheme of each target, with soft-404 filtering.\n" +
-		"Writes <out>/<target>.csv and <out>/summary.csv; prints target<TAB>N findings<TAB>csv path.",
+	summary: "Probe wordlist paths on each target's live scheme; -format picks report files.\n" +
+		"Soft-404 responses are filtered. Without -format writes <out>/<target>.csv and\n" +
+		"<out>/summary.csv. Prints target<TAB>N findings<TAB>csv path.",
 	usage: "qwe paths [flags] <target...>",
 	examples: []string{
 		"qwe paths example.com",

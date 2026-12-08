@@ -144,6 +144,7 @@ Examples:
   qwe example.com
   qwe -profile full -scope scope.txt -l targets.txt
   qwe check example.com 10.0.0.1:8080 https://example.com/admin
+  qwe check -l hosts.txt -format html,pdf -o out/
   qwe resolve example.com
   qwe ports -ports 80,443,8000-8010 example.com
   qwe paths -w words.txt -o out/ https://example.com

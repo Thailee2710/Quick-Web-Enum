@@ -28,6 +28,27 @@ All notable changes to `qwe` are listed here. Versions follow
   `host,port,state`; `paths` keeps `<target>.csv` and `summary.csv` for
   `csv` and prints `-` as the CSV path when `csv` is not selected.
 
+### Limits and fixes found in review
+
+- `report.pdf` is bounded: a cell is cut at 4000 characters and 40 lines
+  (`… [truncated, see report.html]`), and the document stops at 2000 pages
+  with a last page `PDF truncated at N pages; see report.html for all
+  results` and a warning on stderr. 1000 rows of 4000-character cells now
+  give 1000 pages in under a second instead of almost 3000.
+- When the PDF export fails, a `report.pdf` left in `-o` by an earlier run is
+  deleted (regular files only, symlinks are not followed) and the warning
+  says so.
+- The PDF `content_type` column shows only the media type (`text/html`), so
+  a common row takes one line; the other formats keep the full value.
+- `report.html` of `check`, `resolve`, `ports` and `paths`: the per-host
+  tables share the same column widths (`table-layout: fixed`), so columns
+  line up across hosts.
+- A scan with `-format` but without `html` names the main file in `Report:`
+  and `summary.report` (`report.pdf` > `findings.json` > `findings.csv` >
+  `summary.txt`) instead of the output directory.
+- `qwe paths -h` mentions `-format` on its first line; `qwe -h` shows a
+  `-format` example.
+
 ### Dependencies
 
 - `github.com/signintech/gopdf` v0.38.7 (MIT), with

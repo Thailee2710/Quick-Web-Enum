@@ -204,13 +204,28 @@ qwe resolve -l hosts.txt -format csv,json -o out/
 qwe paths -format csv,html -o out/ example.com    # paths prints "-" as the CSV path without csv
 ```
 
-`report.pdf` embeds a subset of Noto Sans: Latin (including Vietnamese),
-Greek and Cyrillic. Characters it does not cover, such as CJK or emoji, are
-shown as `?` and the PDF ends with a note pointing to `report.html`, which
-shows every character. A cell is cut at 4000 characters in the PDF only. If
-the PDF cannot be built, qwe prints `PDF export failed: … (use -format html)`,
-writes no `report.pdf`, still writes the other formats and keeps its exit
-code.
+Without `html`, the `Report:` line of the scan summary (and `summary.report`
+in `findings.json`) names the first file written in the order `report.pdf`,
+`findings.json`, `findings.csv`, `summary.txt`.
+
+Limits of `report.pdf` (the other formats always keep every row and the full
+values):
+
+- It embeds a subset of Noto Sans: Latin (including Vietnamese), Greek and
+  Cyrillic. Characters it does not cover, such as CJK or emoji, are shown as
+  `?` and the PDF ends with a note pointing to `report.html`, which shows
+  every character.
+- A cell is cut at 4000 characters and at 40 lines, ending with
+  `… [truncated, see report.html]`. `content_type` shows only the media type
+  (`text/html`, without `; charset=…`).
+- The PDF stops at 2000 pages. The rows that do not fit are left out, the
+  last page reads `PDF truncated at N pages; see report.html for all
+  results`, and qwe prints a warning.
+
+If the PDF cannot be built, qwe prints `PDF export failed: … (use -format html)`,
+writes no `report.pdf`, deletes a `report.pdf` left in `-o` by an earlier run
+(a regular file only, never through a symlink; the warning says so), still
+writes the other formats and keeps its exit code.
 
 ## Safety
 
