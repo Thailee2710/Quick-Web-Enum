@@ -70,6 +70,25 @@ func (t Table) RowCount() int {
 	return n
 }
 
+// ColWidths returns the share of each column as a percentage ("34.0%"),
+// from Column.Width like the PDF. report.html uses it in every host's
+// <colgroup> with table-layout:fixed, so the columns line up across hosts.
+func (t Table) ColWidths() []string {
+	total := 0.0
+	for _, c := range t.Columns {
+		total += c.Width
+	}
+	out := make([]string, len(t.Columns))
+	for i, c := range t.Columns {
+		share := 100 / float64(len(t.Columns))
+		if total > 0 {
+			share = 100 * c.Width / total
+		}
+		out[i] = fmt.Sprintf("%.1f%%", share)
+	}
+	return out
+}
+
 // Cell cleans a value for a report cell: text received from the network
 // goes through probe.Sanitize like every other output.
 func Cell(s string) string { return probe.Sanitize(s) }
