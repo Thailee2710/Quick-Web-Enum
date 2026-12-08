@@ -176,9 +176,15 @@ func CSVCell(s string) string {
 
 // csvRow is the v2 row with formula-safe content_type and title_or_error
 // (the cells that carry title, Location and Content-Type from the target).
+// A redirect without a title reads "redirect -> <Location>" so the cell
+// starts with a letter instead of "-" (which CSVCell would quote); stdout,
+// JSON and HTML keep the v2 "-> <Location>" form from probe.Detail.
 func csvRow(f probe.Finding) []string {
 	row := f.CSVRow()
 	row[3] = CSVCell(row[3])
+	if f.Status != 0 && strings.TrimSpace(f.Title) == "" && f.Location != "" {
+		row[4] = "redirect " + row[4] // row[4] is probe.Detail(): "-> <Location>"
+	}
 	row[4] = CSVCell(row[4])
 	return row
 }

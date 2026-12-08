@@ -267,7 +267,7 @@ func TestPathsFormat(t *testing.T) {
 	if rows[1][0] != tg+"/admin" || rows[1][1] != "200" || rows[1][4] != "Admin" {
 		t.Errorf("row %v", rows[1])
 	}
-	if rows[4][1] != "301" || rows[4][4] != "'-> /new" { // '-' is formula-escaped (SEC-G1-02)
+	if rows[4][1] != "301" || rows[4][4] != "redirect -> /new" { // 1.0.1: untitled redirect cell reads "redirect -> <Location>"
 		t.Errorf("redirect row %v", rows[4])
 	}
 	if sum := readCSV(t, filepath.Join(out, "summary.csv")); len(sum) != 5 {

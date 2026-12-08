@@ -179,7 +179,7 @@ func TestWriteAll(t *testing.T) {
 	if strings.Join(rows[0], ",") != "url,status,size,content_type,title_or_error" || len(rows) != 4 {
 		t.Fatalf("csv rows %v", rows)
 	}
-	if rows[2][4] != "'-> javascript:alert(3)" { // leading '-' is formula-escaped
+	if rows[2][4] != "redirect -> javascript:alert(3)" { // 1.0.1: untitled redirect cell reads "redirect -> <Location>"
 		t.Errorf("redirect detail %q", rows[2][4])
 	}
 	var d Data
@@ -216,7 +216,7 @@ func TestCSVFormulaInjection(t *testing.T) {
 		{"'=HYPERLINK(\"http://x\")", "'+cmd|' /C calc'!A0"},
 		{"'@SUM(1)", "'-2+3"},
 		{"'\tx", "'\ry"},
-		{"", "'-> =evil()"},
+		{"", "redirect -> =evil()"}, // 1.0.1: untitled redirect cell starts with a letter, not a formula
 		{"text/html", "a=b"},
 	}
 	for i, w := range want {
