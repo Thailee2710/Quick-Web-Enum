@@ -3,6 +3,39 @@
 All notable changes to `qwe` are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] — unreleased
+
+### Added
+
+- `-format <list>` for `scan`, `check`, `resolve`, `ports` and `paths`: a
+  comma separated, case-insensitive list of `csv`, `json`, `html`, `pdf` and
+  `txt` (`summary.txt`). With it a command writes only those files into
+  `-o`; an unknown name is a usage error (exit 2). Without it every command
+  writes exactly what 1.0.1 wrote, and stdout is the same in both cases.
+- `-o` for `check`, `resolve` and `ports` (default
+  `qwe-out/<YYYYmmdd-HHMMSS>`, used with `-format`; alone it only warns).
+- `report.pdf`: A4 report with run metadata, a summary table and the results
+  per host (CSV columns), wrapped cells, the table header on every page and
+  page numbers. It embeds a subset of Noto Sans (SIL OFL 1.1); characters
+  the font lacks are shown as `?` with a note pointing to `report.html`. A
+  failed PDF export is a warning (`PDF export failed: … (use -format html)`):
+  no `report.pdf`, the other formats are still written, the exit code is
+  unchanged.
+- `report.html`, `findings.json`, `findings.csv` and `summary.txt` for
+  `check`, `resolve`, `ports` and `paths`. The HTML report has the same
+  hash-based CSP, no external resources and the same favicon as the scan
+  report. `resolve` CSV: `host,address,ptr,error`; `ports` CSV:
+  `host,port,state`; `paths` keeps `<target>.csv` and `summary.csv` for
+  `csv` and prints `-` as the CSV path when `csv` is not selected.
+
+### Dependencies
+
+- `github.com/signintech/gopdf` v0.38.7 (MIT), with
+  `github.com/phpdave11/gofpdi` (MIT) and `github.com/pkg/errors` v0.8.1
+  (BSD-2-Clause). No cgo.
+- Noto Sans Regular and Bold v2.015 in `internal/report/fonts/` (source,
+  git blob SHA-1 and SHA-256 in `SOURCE.md`, checked by a test).
+
 ## [1.0.1] — 2026-12-08
 
 ### Fixed

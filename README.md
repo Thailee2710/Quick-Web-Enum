@@ -126,7 +126,9 @@ qwe <command> [flags] <target...>
 | `qwe paths` | wordlist paths with soft-404 filtering | `<out>/<target>.csv` + `summary.csv` |
 | `qwe doctor` | installation check | version, OS/arch, wordlists, output dir, optional tools |
 
-`qwe -h` shows examples; `qwe <command> -h` lists the flags of a command.
+With `-format`, every command except doctor writes HTML, PDF, CSV, JSON or
+summary files as well (see [Output](#output)). `qwe -h` shows examples;
+`qwe <command> -h` lists the flags of a command.
 
 Targets are host names, IPs, `host:port`, `[::1]:8080` or URLs
 (`https://example.com/admin`). `-l file` reads one target per line (`#`
@@ -145,7 +147,8 @@ comments and blank lines are ignored). Duplicates are removed.
 | `-ports list` | scan: the `-profile` ports; ports: 80,443,8080,8443,8000,3000,5000,9000 | ports/ranges, e.g. `80,443,8000-8010` | scan, ports |
 | `-w file` | embedded | custom path wordlist | scan, paths |
 | `-statuses list` | 200,204,301,302,307,308,401,403 | HTTP statuses kept as findings | scan, paths |
-| `-o dir` | scan: `qwe-out/<YYYYmmdd-HHMMSS>`; paths: `output/endpoints`; doctor: `qwe-out` | output directory (doctor: the directory it checks) | scan, paths, doctor |
+| `-format list` | – (the files listed under [Output](#output)) | write these files into `-o`: comma separated `csv`, `json`, `html`, `pdf`, `txt` (summary.txt), case-insensitive | scan, check, resolve, ports, paths |
+| `-o dir` | scan, check, resolve, ports: `qwe-out/<YYYYmmdd-HHMMSS>`; paths: `output/endpoints`; doctor: `qwe-out` | output directory (doctor: the directory it checks); check, resolve and ports write files only with `-format` | all |
 | `-insecure` | off | skip TLS certificate verification | scan, check, paths |
 | `-json` | off | JSON lines on stdout instead of TSV | all but doctor |
 | `-silent` | off | no progress, warnings or summary on stderr | all but doctor |
@@ -156,6 +159,8 @@ qwe check example.com 10.0.0.1:8080 https://example.com/admin
 qwe resolve example.com
 qwe ports -ports 80,443,8000-8010 example.com
 qwe paths -w words.txt -o out/ https://example.com
+qwe check -l hosts.txt -format html,pdf -o out/
+qwe -format pdf -o out/ example.com
 ```
 
 ## Output
@@ -176,6 +181,36 @@ probe with plain HTTP is counted separately (`Plain HTTP:` in the summary,
 `Plain HTTP on TLS port` in `report.html`, `open_ports_plain_http_on_tls` in
 JSON). `Ctrl+C` stops the scan and
 still writes the results gathered so far.
+
+### Choosing formats with `-format`
+
+Without `-format` every command writes what it always did: scan the four
+files above, `paths` its CSV files, and `check`, `resolve` and `ports` only
+stdout. With `-format` a command writes exactly the listed formats into `-o`
+(default `qwe-out/<YYYYmmdd-HHMMSS>/`; `paths`: `output/endpoints`), also after
+`Ctrl+C`. Stdout never changes. An unknown name is an error (exit 2).
+
+| Format | File | Content |
+|--------|------|---------|
+| `csv` | `findings.csv` | scan, check: `url,status,size,content_type,title_or_error`; resolve: `host,address,ptr,error`; ports: `host,port,state`; paths: `<target>.csv` and `summary.csv` as without `-format` |
+| `json` | `findings.json` | scan: as above; other commands: `command`, `version`, `started`, `duration_seconds`, `targets`, `interrupted` and `results` |
+| `html` | `report.html` | self-contained page (no external resources, hash-based CSP): summary and the results per host, with search |
+| `pdf` | `report.pdf` | A4: summary table and the results per host with the CSV columns, header repeated on every page, page numbers |
+| `txt` | `summary.txt` | the run summary |
+
+```sh
+qwe check -l hosts.txt -format html,pdf -o out/
+qwe resolve -l hosts.txt -format csv,json -o out/
+qwe paths -format csv,html -o out/ example.com    # paths prints "-" as the CSV path without csv
+```
+
+`report.pdf` embeds a subset of Noto Sans: Latin (including Vietnamese),
+Greek and Cyrillic. Characters it does not cover, such as CJK or emoji, are
+shown as `?` and the PDF ends with a note pointing to `report.html`, which
+shows every character. A cell is cut at 4000 characters in the PDF only. If
+the PDF cannot be built, qwe prints `PDF export failed: … (use -format html)`,
+writes no `report.pdf`, still writes the other formats and keeps its exit
+code.
 
 ## Safety
 
@@ -206,7 +241,9 @@ go build -trimpath -ldflags "-s -w -X github.com/Thailee2710/Quick-Web-Enum/inte
 GOOS=linux GOARCH=arm64 go build -trimpath -o dist/qwe_linux_arm64 ./cmd/qwe
 ```
 
-The standard library is the only dependency; both wordlists are embedded.
+The only dependency outside the standard library is
+[gopdf](https://github.com/signintech/gopdf) for `report.pdf` (with the two
+modules it uses); both wordlists and the PDF fonts are embedded.
 
 ### Development
 
@@ -248,3 +285,12 @@ the last Python version stays available at the `v2-python` tag.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+### Third-party
+
+| Component | License | Use |
+|-----------|---------|-----|
+| [signintech/gopdf](https://github.com/signintech/gopdf) v0.38.7 | MIT | writes `report.pdf` |
+| [phpdave11/gofpdi](https://github.com/phpdave11/gofpdi) | MIT | gopdf dependency |
+| [pkg/errors](https://github.com/pkg/errors) v0.8.1 | BSD-2-Clause | gofpdi dependency |
+| [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) Regular and Bold (v2.015) | SIL Open Font License 1.1, see [internal/report/fonts/OFL.txt](internal/report/fonts/OFL.txt) | font embedded in `report.pdf`; source and hashes in [internal/report/fonts/SOURCE.md](internal/report/fonts/SOURCE.md) |
