@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -207,9 +209,10 @@ func pdfTruncatedWarning(st pdfStats) string {
 }
 
 // WriteOutputs writes the selected formats into dir (created if needed).
-// A failed PDF export is returned as pdfErr: report.pdf is then not
-// written and every other selected file still is. err joins the other
-// write errors.
+// A failed PDF export is returned as pdfErr, a *PDFError: report.pdf is
+// then not written, a report.pdf left there by an earlier run is deleted
+// (regular files only), and every other selected file is still written.
+// err joins the other write errors.
 func WriteOutputs(dir string, f Formats, o Output) (pdfErr, err error) {
 	if err := MkdirAll(dir); err != nil {
 		return nil, err
@@ -246,7 +249,11 @@ func WriteOutputs(dir string, f Formats, o Output) (pdfErr, err error) {
 	}
 	if f.PDF {
 		doc, st, err := renderPDF(o.Table)
-		if pdfErr = err; err == nil {
+		if err != nil {
+			pe := &PDFError{Err: err}
+			pe.Removed, pe.RemoveErr = removeStalePDF(filepath.Join(dir, PDFFile))
+			pdfErr = pe
+		} else {
 			err = WriteFile(filepath.Join(dir, PDFFile), doc)
 			errs = append(errs, err)
 			if err == nil && st.Truncated && o.Warn != nil {
@@ -255,6 +262,41 @@ func WriteOutputs(dir string, f Formats, o Output) (pdfErr, err error) {
 		}
 	}
 	return pdfErr, errors.Join(errs...)
+}
+
+// PDFError is a failed PDF export returned by WriteOutputs: report.pdf
+// was not written.
+type PDFError struct {
+	Err error
+	// Removed is the report.pdf of an earlier run that was deleted from
+	// the output directory so it is not taken for this run's report; ""
+	// when there was none.
+	Removed string
+	// RemoveErr tells why an earlier report.pdf was left in place (not a
+	// regular file, or it could not be deleted).
+	RemoveErr error
+}
+
+func (e *PDFError) Error() string { return e.Err.Error() }
+func (e *PDFError) Unwrap() error { return e.Err }
+
+// removeStalePDF deletes path when it is a regular file. It never follows
+// a symlink (os.Lstat) and leaves anything else in place.
+func removeStalePDF(path string) (removed string, err error) {
+	fi, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !fi.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a regular file; left in place", path)
+	}
+	if err := os.Remove(path); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 // writeCSVRows writes a CSV file with header and rows.

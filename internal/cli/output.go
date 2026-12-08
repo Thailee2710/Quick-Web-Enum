@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"path/filepath"
 	"time"
 
@@ -30,10 +31,23 @@ func warnOutWithoutFormat(con *console, o *options) {
 
 // warnPDF reports a failed PDF export. It is shown even with -silent: the
 // user asked for a file that was not written.
+// A report.pdf from an earlier run in the same directory has then been
+// deleted, and the warning says so.
 func warnPDF(con *console, err error) {
-	if err != nil {
-		con.Err("qwe: warning: PDF export failed: " + oneLine(err.Error()) + " (use -format html)")
+	if err == nil {
+		return
 	}
+	msg := "qwe: warning: PDF export failed: " + oneLine(err.Error()) + " (use -format html)"
+	var pe *report.PDFError
+	if errors.As(err, &pe) {
+		if pe.Removed != "" {
+			msg += "; deleted the old " + pe.Removed + " from an earlier run"
+		}
+		if pe.RemoveErr != nil {
+			msg += "; old report.pdf not deleted: " + oneLine(pe.RemoveErr.Error())
+		}
+	}
+	con.Err(msg)
 }
 
 // warner prints the non-fatal notices of report.WriteOutputs (report.pdf
