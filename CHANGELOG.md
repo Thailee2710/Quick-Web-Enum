@@ -17,6 +17,7 @@ All notable changes to `qwe` are listed here. Versions follow
 
 - New `goreleaser` job runs `goreleaser check` and a snapshot build of every
   release target (nothing is published).
+- Bump GoReleaser to v2.20.5 (security fix).
 
 ## [1.0.0] — unreleased
 
