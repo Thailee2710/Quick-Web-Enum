@@ -3,7 +3,7 @@
 All notable changes to `qwe` are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.0.1] — unreleased
+## [1.0.1] — 2026-12-08
 
 ### Fixed
 
