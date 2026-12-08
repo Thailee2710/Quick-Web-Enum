@@ -38,6 +38,7 @@ archives:
     files:
       - LICENSE
       - README.md
+      - THIRD_PARTY_NOTICES
 
 checksum:
   name_template: checksums.txt

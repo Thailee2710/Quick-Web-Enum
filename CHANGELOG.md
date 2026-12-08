@@ -27,6 +27,8 @@ All notable changes to `qwe` are listed here. Versions follow
   report. `resolve` CSV: `host,address,ptr,error`; `ports` CSV:
   `host,port,state`; `paths` keeps `<target>.csv` and `summary.csv` for
   `csv` and prints `-` as the CSV path when `csv` is not selected.
+- `THIRD_PARTY_NOTICES` with the full license texts of gopdf, gofpdi,
+  pkg/errors and Noto Sans (OFL 1.1); release archives include it.
 
 ### Limits and fixes found in review
 

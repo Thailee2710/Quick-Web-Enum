@@ -303,6 +303,9 @@ MIT. See [LICENSE](LICENSE).
 
 ### Third-party
 
+The full license texts are in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES),
+which release archives include next to `LICENSE`.
+
 | Component | License | Use |
 |-----------|---------|-----|
 | [signintech/gopdf](https://github.com/signintech/gopdf) v0.38.7 | MIT | writes `report.pdf` |
