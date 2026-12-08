@@ -299,7 +299,7 @@ func runScan(ctx context.Context, env Env, o *options, args []string) (int, erro
 	var werr error
 	if o.format.set {
 		var pdfErr error
-		reportPath, pdfErr, werr = report.WriteScan(outDir, d, o.format.f)
+		reportPath, pdfErr, werr = report.WriteScan(outDir, d, o.format.f, warner(r.con))
 		warnPDF(r.con, pdfErr)
 	} else {
 		reportPath, werr = report.WriteAll(outDir, d) // 1.0.1 output

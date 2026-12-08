@@ -36,9 +36,16 @@ func warnPDF(con *console, err error) {
 	}
 }
 
+// warner prints the non-fatal notices of report.WriteOutputs (report.pdf
+// truncated) as warnings, shown even with -silent like warnPDF.
+func warner(con *console) func(string) {
+	return func(msg string) { con.Err("qwe: warning: " + oneLine(msg)) }
+}
+
 // writeFormats writes the files selected with -format into dir. A failed
 // PDF export is only a warning; other write errors are returned.
 func writeFormats(con *console, dir string, f report.Formats, out report.Output) error {
+	out.Warn = warner(con)
 	pdfErr, err := report.WriteOutputs(dir, f, out)
 	warnPDF(con, pdfErr)
 	return err

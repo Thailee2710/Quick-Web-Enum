@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -37,10 +38,31 @@ const (
 	// header could otherwise fill hundreds of pages. The full value stays
 	// in the other formats.
 	maxPDFCell = 4000
+	// maxPDFCellLines caps the lines one cell takes once wrapped, so a
+	// result row never needs more than about half a page.
+	maxPDFCellLines = 40
 )
+
+// maxPDFPages caps the pages of report.pdf, the truncation page included.
+// Rows that do not fit are left out (they stay in the other formats). A
+// variable so tests can lower it.
+var maxPDFPages = 2000
 
 // pdfTruncated marks a cell cut at maxPDFCell.
 const pdfTruncated = " … [truncated, see report.html]"
+
+// pdfLinesCut ends a cell cut at maxPDFCellLines.
+const pdfLinesCut = "… [truncated, see report.html]"
+
+// pdfTruncatedNote is the text of the last page when the results did not
+// fit in maxPDFPages.
+func pdfTruncatedNote(pages int) string {
+	return fmt.Sprintf("PDF truncated at %d pages; see report.html for all results", pages)
+}
+
+// pdfFull stops the result table when the next page would pass
+// maxPDFPages; results recovers it.
+type pdfFull struct{}
 
 // testHookPDF runs at the start of every PDF rendering; tests use it to
 // force a failure.
@@ -69,6 +91,9 @@ type pdfStats struct {
 	Substituted bool // a character was drawn as '?'
 	Note        bool // PDFMissingGlyphNote was written
 	Footers     []string
+	CutCells    int  // cells cut at maxPDFCellLines
+	Truncated   bool // rows left out at maxPDFPages; Rows were drawn
+	TotalRows   int  // result rows in the table
 }
 
 // SafeRenderPDF renders report.pdf for t into w. Any error or panic while
@@ -149,6 +174,18 @@ func layoutPDF(t Table, forceNote bool) ([]byte, pdfStats, bool, error) {
 	p.title(t)
 	p.summary(t)
 	p.results(t)
+	if p.stats.Truncated {
+		p.newPage()
+		p.setFont(true, fsHeading)
+		p.color(colText)
+		p.textAt(pdfMarginX, p.y, pdfTruncatedNote(p.gp.GetNumberOfPages()))
+		p.y += lineH(fsHeading) + 4
+		p.setFont(false, fsMeta)
+		p.color(colMuted)
+		p.textAt(pdfMarginX, p.y, fmt.Sprintf("%d of %d result rows are shown.", p.stats.Rows, p.stats.TotalRows))
+		p.y += lineH(fsMeta)
+		p.fresh = false
+	}
 	if p.stats.Substituted || forceNote {
 		p.inTable = false
 		p.y += 10
@@ -191,7 +228,13 @@ func (p *pdfWriter) textAt(x, y float64, s string) {
 	must(p.gp.Cell(nil, s))
 }
 
+// newPage starts a page. Within the result table it stops the table
+// (panics with pdfFull) when the page would leave no room for the
+// truncation page under maxPDFPages.
 func (p *pdfWriter) newPage() {
+	if p.inTable && p.gp.GetNumberOfPages() >= maxPDFPages-1 {
+		panic(pdfFull{})
+	}
 	p.gp.AddPage()
 	p.y = pdfMarginTop
 	p.fresh = true
@@ -276,6 +319,24 @@ func isBreak(r rune) bool { return strings.ContainsRune(" /-?&=_.,;:|", r) }
 // URL separator when possible and anywhere otherwise (long URLs). It
 // always returns at least one line.
 func (p *pdfWriter) wrap(s string, width float64, bold bool, size float64) []string {
+	lines, _ := p.wrapN(s, width, bold, size, 0)
+	return lines
+}
+
+// cellLines wraps a prepared cell value and caps it at maxPDFCellLines,
+// ending a cut cell with pdfLinesCut.
+func (p *pdfWriter) cellLines(s string, width float64, bold bool, size float64) []string {
+	lines, cut := p.wrapN(s, width, bold, size, maxPDFCellLines)
+	if cut {
+		p.stats.CutCells++
+		lines = append(lines, p.wrap(pdfLinesCut, width, bold, size)...)
+	}
+	return lines
+}
+
+// wrapN is wrap that stops after limit lines (0: no limit); cut reports
+// that text was left out.
+func (p *pdfWriter) wrapN(s string, width float64, bold bool, size float64, limit int) (_ []string, cut bool) {
 	p.setFont(bold, size)
 	var lines []string
 	var line []rune
@@ -306,6 +367,9 @@ func (p *pdfWriter) wrap(s string, width float64, bold bool, size float64) []str
 				brk = len(line)
 			}
 			flush(brk)
+			if limit > 0 && len(lines) >= limit { // r is still to come
+				return lines[:limit], true
+			}
 		}
 		if r == ' ' && len(line) == 0 && len(lines) > 0 {
 			continue
@@ -316,7 +380,10 @@ func (p *pdfWriter) wrap(s string, width float64, bold bool, size float64) []str
 	if len(line) > 0 || len(lines) == 0 {
 		lines = append(lines, strings.TrimRight(string(line), " "))
 	}
-	return lines
+	if limit > 0 && len(lines) > limit {
+		return lines[:limit], true
+	}
+	return lines, false
 }
 
 func (p *pdfWriter) title(t Table) {
@@ -374,7 +441,7 @@ func (p *pdfWriter) cellsRow(ws []float64, cells []string, bold []bool, color fu
 		if i < len(cells) {
 			c = cells[i]
 		}
-		lines[i] = p.wrap(p.text(c), ws[i]-2*pdfCellPad, bold[i], fsTable)
+		lines[i] = p.cellLines(p.text(c), ws[i]-2*pdfCellPad, bold[i], fsTable)
 		n = max(n, len(lines[i]))
 	}
 	lh := lineH(fsTable)
@@ -459,15 +526,25 @@ func (p *pdfWriter) results(t Table) {
 			p.colW[i] = pdfContentW / float64(len(t.Columns))
 		}
 	}
+	p.stats.TotalRows = t.RowCount()
 	p.inTable = true
 	p.header()
 	p.fresh = false
+	defer func() {
+		p.inTable = false
+		if r := recover(); r != nil {
+			if _, ok := r.(pdfFull); !ok {
+				panic(r)
+			}
+			p.stats.Truncated = true
+		}
+	}()
 	bold := make([]bool, len(p.cols))
 	for _, h := range t.Hosts {
 		p.hostRow(h.Host)
 		for _, r := range h.Rows {
 			group := r.Group
-			p.cellsRow(p.colW, r.Cells, bold, func(i int) rgb {
+			p.cellsRow(p.colW, pdfCells(p.cols, r.Cells), bold, func(i int) rgb {
 				if p.cols[i].Kind == "status" {
 					if c, ok := colStatus[group]; ok {
 						return c
@@ -478,13 +555,33 @@ func (p *pdfWriter) results(t Table) {
 			p.stats.Rows++
 		}
 	}
-	p.inTable = false
+}
+
+// pdfCells shortens cells for the PDF only: a "mime" column keeps the
+// media type before ';' ("text/html; charset=utf-8" is "text/html").
+func pdfCells(cols []Column, cells []string) []string {
+	var out []string
+	for i, c := range cols {
+		if c.Kind != "mime" || i >= len(cells) {
+			continue
+		}
+		if j := strings.IndexByte(cells[i], ';'); j >= 0 {
+			if out == nil {
+				out = slices.Clone(cells)
+			}
+			out[i] = strings.TrimSpace(cells[i][:j])
+		}
+	}
+	if out == nil {
+		return cells
+	}
+	return out
 }
 
 // hostRow draws the host band; it moves to a new page with the host's
 // first row when they do not both fit.
 func (p *pdfWriter) hostRow(host string) {
-	lines := p.wrap(p.text(host), pdfContentW-2*pdfCellPad, true, fsTable+0.5)
+	lines := p.cellLines(p.text(host), pdfContentW-2*pdfCellPad, true, fsTable+0.5)
 	lh := lineH(fsTable + 0.5)
 	h := float64(len(lines))*lh + 2*pdfCellPad
 	p.ensure(h + lineH(fsTable) + 2*pdfCellPad)

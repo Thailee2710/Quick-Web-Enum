@@ -295,7 +295,7 @@ func prepare(d Data, reportPath string) Data {
 // WriteScan writes the scan files selected with -format into dir. The
 // returned report path is report.html when selected, otherwise dir. A
 // failed PDF export is returned as pdfErr (see WriteOutputs).
-func WriteScan(dir string, d Data, f Formats) (reportPath string, pdfErr, err error) {
+func WriteScan(dir string, d Data, f Formats, warn func(string)) (reportPath string, pdfErr, err error) {
 	reportPath = dir
 	if f.HTML {
 		reportPath = filepath.Join(dir, HTMLFile)
@@ -308,6 +308,7 @@ func WriteScan(dir string, d Data, f Formats) (reportPath string, pdfErr, err er
 		CSVRows:   FindingsCSVRows(d.Findings),
 		Text:      SummaryText(d.Summary),
 		HTML:      func(w io.Writer) error { return RenderHTML(w, d) },
+		Warn:      warn,
 	})
 	return reportPath, pdfErr, err
 }

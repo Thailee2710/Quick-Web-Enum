@@ -34,7 +34,7 @@ type Stat struct{ Label, Value string }
 type Column struct {
 	Name  string
 	Width float64 // relative width in the PDF
-	Kind  string  // "url" (link in HTML), "num", "status" or ""
+	Kind  string  // "url" (link in HTML), "num", "status", "mime" (media type only in the PDF) or ""
 }
 
 // Row is one result table row. Every cell has been through probe.Sanitize.
@@ -98,8 +98,8 @@ func GroupRows(hosts []string, rows []Row) []HostRows {
 var FindingColumns = []Column{
 	{Name: "url", Width: 34, Kind: "url"},
 	{Name: "status", Width: 7, Kind: "status"},
-	{Name: "size", Width: 8, Kind: "num"},
-	{Name: "content_type", Width: 17},
+	{Name: "size", Width: 7, Kind: "num"},
+	{Name: "content_type", Width: 18, Kind: "mime"},
 	{Name: "title_or_error", Width: 34},
 }
 
@@ -196,6 +196,14 @@ type Output struct {
 	CSVRows   [][]string            // formula-safe rows
 	Text      string                // summary.txt; "" uses TableSummaryText(Table)
 	HTML      func(io.Writer) error // report.html; nil uses RenderTableHTML(Table)
+	Warn      func(string)          // non-fatal notices (report.pdf truncated); nil drops them
+}
+
+// pdfTruncatedWarning is the Warn notice for a report.pdf cut at
+// maxPDFPages.
+func pdfTruncatedWarning(st pdfStats) string {
+	return fmt.Sprintf("report.pdf truncated at %d pages (%d of %d result rows shown); use -format html for all results",
+		st.Pages, st.Rows, st.TotalRows)
 }
 
 // WriteOutputs writes the selected formats into dir (created if needed).
@@ -237,9 +245,13 @@ func WriteOutputs(dir string, f Formats, o Output) (pdfErr, err error) {
 		errs = append(errs, err)
 	}
 	if f.PDF {
-		var doc bytes.Buffer
-		if pdfErr = SafeRenderPDF(&doc, o.Table); pdfErr == nil {
-			errs = append(errs, WriteFile(filepath.Join(dir, PDFFile), doc.Bytes()))
+		doc, st, err := renderPDF(o.Table)
+		if pdfErr = err; err == nil {
+			err = WriteFile(filepath.Join(dir, PDFFile), doc)
+			errs = append(errs, err)
+			if err == nil && st.Truncated && o.Warn != nil {
+				o.Warn(pdfTruncatedWarning(st))
+			}
 		}
 	}
 	return pdfErr, errors.Join(errs...)
