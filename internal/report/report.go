@@ -293,24 +293,50 @@ func prepare(d Data, reportPath string) Data {
 }
 
 // WriteScan writes the scan files selected with -format into dir. The
-// returned report path is report.html when selected, otherwise dir. A
-// failed PDF export is returned as pdfErr (see WriteOutputs).
+// returned report path, also written as summary.report and the "Report:"
+// line, is the main file written: see MainReport. A failed PDF export is
+// returned as pdfErr (see WriteOutputs).
 func WriteScan(dir string, d Data, f Formats, warn func(string)) (reportPath string, pdfErr, err error) {
-	reportPath = dir
-	if f.HTML {
-		reportPath = filepath.Join(dir, HTMLFile)
-	}
-	d = prepare(d, reportPath)
-	pdfErr, err = WriteOutputs(dir, f, Output{
-		Table:     ScanTable(d),
-		JSON:      d,
+	d = prepare(d, "")
+	o := Output{
+		Table:     ScanTable(d), // does not show the report path
 		CSVHeader: CSVHeader,
 		CSVRows:   FindingsCSVRows(d.Findings),
-		Text:      SummaryText(d.Summary),
-		HTML:      func(w io.Writer) error { return RenderHTML(w, d) },
 		Warn:      warn,
-	})
+	}
+	pdfOK := false
+	if f.PDF {
+		// Rendered first so a failed export is not named as the report.
+		o.pdf = &pdfResult{}
+		o.pdf.doc, o.pdf.stats, o.pdf.err = renderPDF(o.Table)
+		pdfOK = o.pdf.err == nil
+	}
+	reportPath = MainReport(dir, f, pdfOK)
+	d = prepare(d, reportPath)
+	o.JSON = d
+	o.Text = SummaryText(d.Summary)
+	o.HTML = func(w io.Writer) error { return RenderHTML(w, d) }
+	pdfErr, err = WriteOutputs(dir, f, o)
 	return reportPath, pdfErr, err
+}
+
+// MainReport is the path of the main report among the formats f writes
+// into dir, in the order report.html, report.pdf (when pdfOK), findings.json,
+// findings.csv, summary.txt; dir when none is selected.
+func MainReport(dir string, f Formats, pdfOK bool) string {
+	switch {
+	case f.HTML:
+		return filepath.Join(dir, HTMLFile)
+	case f.PDF && pdfOK:
+		return filepath.Join(dir, PDFFile)
+	case f.JSON:
+		return filepath.Join(dir, JSONFile)
+	case f.CSV:
+		return filepath.Join(dir, CSVFile)
+	case f.TXT:
+		return filepath.Join(dir, SummaryFile)
+	}
+	return dir
 }
 
 // ScanTable is the report.pdf content of a scan: the summary.txt figures

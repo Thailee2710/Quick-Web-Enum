@@ -163,11 +163,13 @@ func TestScanFormatOnlySelected(t *testing.T) {
 	if len(lines(r.stdout)) != 3 || len(lines(plain.stdout)) != 3 {
 		t.Errorf("stdout %q vs %q", r.stdout, plain.stdout)
 	}
-	if !strings.Contains(r.stderr, "Report:       "+out+"\n") {
+	// Without html the main report is the first selected file (here
+	// findings.json), not the directory.
+	if !strings.Contains(r.stderr, "Report:       "+filepath.Join(out, "findings.json")+"\n") {
 		t.Errorf("summary: %s", r.stderr)
 	}
 	js := readJSON(t, filepath.Join(out, "findings.json"))
-	if len(js["findings"].([]any)) != 3 || js["summary"].(map[string]any)["report"] != out {
+	if len(js["findings"].([]any)) != 3 || js["summary"].(map[string]any)["report"] != filepath.Join(out, "findings.json") {
 		t.Errorf("json %v", js)
 	}
 

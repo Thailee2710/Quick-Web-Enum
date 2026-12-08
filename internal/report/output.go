@@ -199,6 +199,15 @@ type Output struct {
 	Text      string                // summary.txt; "" uses TableSummaryText(Table)
 	HTML      func(io.Writer) error // report.html; nil uses RenderTableHTML(Table)
 	Warn      func(string)          // non-fatal notices (report.pdf truncated); nil drops them
+
+	pdf *pdfResult // report.pdf already rendered from Table; nil renders it
+}
+
+// pdfResult is a rendered report.pdf.
+type pdfResult struct {
+	doc   []byte
+	stats pdfStats
+	err   error
 }
 
 // pdfTruncatedWarning is the Warn notice for a report.pdf cut at
@@ -248,7 +257,11 @@ func WriteOutputs(dir string, f Formats, o Output) (pdfErr, err error) {
 		errs = append(errs, err)
 	}
 	if f.PDF {
-		doc, st, err := renderPDF(o.Table)
+		if o.pdf == nil {
+			o.pdf = &pdfResult{}
+			o.pdf.doc, o.pdf.stats, o.pdf.err = renderPDF(o.Table)
+		}
+		doc, st, err := o.pdf.doc, o.pdf.stats, o.pdf.err
 		if err != nil {
 			pe := &PDFError{Err: err}
 			pe.Removed, pe.RemoveErr = removeStalePDF(filepath.Join(dir, PDFFile))
