@@ -3,6 +3,21 @@
 All notable changes to `qwe` are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] — unreleased
+
+### Fixed
+
+- CSV (`findings.csv`, `paths` per-target CSV and `summary.csv`): the
+  `title_or_error` cell of a redirect without a title now reads
+  `redirect -> <Location>` instead of `'-> <Location>`. With a title it stays
+  `<title> -> <Location>`. The CSV header, the formula guard and the stdout,
+  `findings.json` and `report.html` formats (`-> <Location>`) are unchanged.
+
+### CI
+
+- New `goreleaser` job runs `goreleaser check` and a snapshot build of every
+  release target (nothing is published).
+
 ## [1.0.0] — unreleased
 
 First release of `qwe`, the Go rewrite of Quick-Web-Enum. The Python v2
