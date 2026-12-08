@@ -19,7 +19,7 @@ All notable changes to `qwe` are listed here. Versions follow
   release target (nothing is published).
 - Bump GoReleaser to v2.20.5 (security fix).
 
-## [1.0.0] — unreleased
+## [1.0.0] — 2026-12-04
 
 First release of `qwe`, the Go rewrite of Quick-Web-Enum. The Python v2
 toolkit stays available at the `v2-python` tag.
