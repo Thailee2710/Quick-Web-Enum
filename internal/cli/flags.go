@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Thailee2710/Quick-Web-Enum/internal/report"
 )
 
 // usageError marks invalid user input; it maps to exit code 2.
@@ -52,8 +54,32 @@ func (f *durationFlag) Set(s string) error {
 	return nil
 }
 
+// formatFlag is -format: a comma separated list of output formats. set
+// tells "-format not given" (1.0.1 outputs) from an explicit list.
+type formatFlag struct {
+	set bool
+	f   report.Formats
+}
+
+func (x *formatFlag) String() string {
+	if x == nil || !x.set {
+		return ""
+	}
+	return x.f.String()
+}
+
+func (x *formatFlag) Set(s string) error {
+	f, err := report.ParseFormats(s)
+	if err != nil {
+		return err
+	}
+	x.f, x.set = f, true
+	return nil
+}
+
 // options holds every flag; each command registers the subset it uses.
 type options struct {
+	format   formatFlag
 	list     string
 	timeout  durationFlag
 	insecure bool
@@ -82,7 +108,12 @@ const (
 	fNet // -c -rate -scope
 	fProfile
 	fOutput // -json -silent
+	fFormat // -format
 )
+
+// formatHelp is the -format usage line; the command adds what is written
+// without it.
+const formatHelp = "write the result files in this comma separated `list` into -o: csv, json, html, pdf, txt (summary.txt)"
 
 type command struct {
 	name      string
@@ -93,6 +124,7 @@ type command struct {
 	timeout   time.Duration
 	out       string
 	outHelp   string // describes a computed -o default (c.out is then "")
+	noFormat  string // what the command writes when -format is not given
 	ports     string
 	portsHelp string // describes a computed -ports default (c.ports is then "")
 }
@@ -143,6 +175,9 @@ func (c command) newFlagSet(o *options) *flag.FlagSet {
 			usage += " (default " + c.outHelp + ")"
 		}
 		fs.StringVar(&o.out, "o", c.out, usage)
+	}
+	if c.flags&fFormat != 0 {
+		fs.Var(&o.format, "format", formatHelp+"; without -format: "+c.noFormat)
 	}
 	if c.flags&fStatuses != 0 {
 		fs.StringVar(&o.statuses, "statuses", "200,204,301,302,307,308,401,403", "interesting HTTP statuses")

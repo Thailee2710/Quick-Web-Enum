@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -252,17 +254,7 @@ func WriteAll(dir string, d Data) (string, error) {
 		return "", err
 	}
 	htmlPath := filepath.Join(dir, HTMLFile)
-	d.Summary.Report = htmlPath
-	d.Summary.DurationSec = d.Summary.Duration.Seconds()
-	if d.Findings == nil {
-		d.Findings = []probe.Finding{}
-	}
-	if d.Summary.LiveURLs == nil {
-		d.Summary.LiveURLs = []string{}
-	}
-	if d.Summary.OpenPorts == nil {
-		d.Summary.OpenPorts = []string{}
-	}
+	d = prepare(d, htmlPath)
 
 	var errs []error
 	errs = append(errs, WriteCSV(filepath.Join(dir, CSVFile), d.Findings))
@@ -281,6 +273,80 @@ func WriteAll(dir string, d Data) (string, error) {
 	}
 	errs = append(errs, err)
 	return htmlPath, errors.Join(errs...)
+}
+
+// prepare fills the derived summary fields and replaces nil slices so the
+// JSON has [] instead of null.
+func prepare(d Data, reportPath string) Data {
+	d.Summary.Report = reportPath
+	d.Summary.DurationSec = d.Summary.Duration.Seconds()
+	if d.Findings == nil {
+		d.Findings = []probe.Finding{}
+	}
+	if d.Summary.LiveURLs == nil {
+		d.Summary.LiveURLs = []string{}
+	}
+	if d.Summary.OpenPorts == nil {
+		d.Summary.OpenPorts = []string{}
+	}
+	return d
+}
+
+// WriteScan writes the scan files selected with -format into dir. The
+// returned report path is report.html when selected, otherwise dir. A
+// failed PDF export is returned as pdfErr (see WriteOutputs).
+func WriteScan(dir string, d Data, f Formats) (reportPath string, pdfErr, err error) {
+	reportPath = dir
+	if f.HTML {
+		reportPath = filepath.Join(dir, HTMLFile)
+	}
+	d = prepare(d, reportPath)
+	pdfErr, err = WriteOutputs(dir, f, Output{
+		Table:     ScanTable(d),
+		JSON:      d,
+		CSVHeader: CSVHeader,
+		CSVRows:   FindingsCSVRows(d.Findings),
+		Text:      SummaryText(d.Summary),
+		HTML:      func(w io.Writer) error { return RenderHTML(w, d) },
+	})
+	return reportPath, pdfErr, err
+}
+
+// ScanTable is the report.pdf content of a scan: the summary.txt figures
+// and the findings as in findings.csv.
+func ScanTable(d Data) Table {
+	s := d.Summary
+	stats := []Stat{
+		{"Skipped", strconv.Itoa(s.Skipped)},
+		{"Live hosts", fmt.Sprintf("%d (%d web services)", s.LiveHosts, len(s.LiveURLs))},
+	}
+	op := "-"
+	if len(s.OpenPorts) > 0 {
+		op = strings.Join(s.OpenPorts, ", ")
+	}
+	stats = append(stats, Stat{"Open ports", fmt.Sprintf("%d (%s)", len(s.OpenPorts), op)})
+	if s.NoHTTP > 0 {
+		stats = append(stats, Stat{"No HTTP", fmt.Sprintf("%d open port(s) gave no HTTP(S) response", s.NoHTTP)})
+	}
+	if s.PlainTLS > 0 {
+		stats = append(stats, Stat{"Plain HTTP", fmt.Sprintf("%d open port(s) answered the TLS probe with plain HTTP", s.PlainTLS)})
+	}
+	var parts []string
+	total := 0
+	for _, g := range Groups {
+		parts = append(parts, fmt.Sprintf("%s=%d", g, s.Paths[g]))
+		total += s.Paths[g]
+	}
+	stats = append(stats,
+		Stat{"Paths", fmt.Sprintf("%d (%s)", total, strings.Join(parts, " "))},
+		Stat{"Soft-404", fmt.Sprintf("%d filtered", s.Filtered)},
+		Stat{"Requests", strconv.Itoa(s.Requests)},
+	)
+	m := Meta{
+		Command: "scan", Version: s.Version, Started: s.Started, Duration: s.Duration,
+		Targets: s.Targets, Interrupted: s.Interrupted,
+	}
+	return FindingsTable(m, stats, d.Findings)
 }
 
 // hostGroups groups findings by host, keeping first-seen host order and

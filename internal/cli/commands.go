@@ -29,9 +29,12 @@ var cmdCheck = command{
 		"qwe check example.com 10.0.0.1:8080 https://example.com/admin",
 		"qwe check -l targets.txt -insecure -json",
 		"qwe check -scope scope.txt -rate 10 '[::1]:8080'",
+		"qwe check -l hosts.txt -format html,pdf -o out/",
 	},
-	flags:   netFlags | fTimeout | fInsecure,
-	timeout: 5 * time.Second,
+	flags:    netFlags | fTimeout | fInsecure | fOut | fFormat,
+	timeout:  5 * time.Second,
+	outHelp:  defaultOutHelp + "; used with -format",
+	noFormat: "stdout only",
 }
 
 var cmdResolve = command{
@@ -41,9 +44,12 @@ var cmdResolve = command{
 	examples: []string{
 		"qwe resolve example.com 8.8.8.8",
 		"qwe resolve -l hosts.txt -json",
+		"qwe resolve -l hosts.txt -format csv -o out/",
 	},
-	flags:   fTargets | fOutput | fTimeout,
-	timeout: 5 * time.Second,
+	flags:    fTargets | fOutput | fTimeout | fOut | fFormat,
+	timeout:  5 * time.Second,
+	outHelp:  defaultOutHelp + "; used with -format",
+	noFormat: "stdout only",
 }
 
 var cmdPorts = command{
@@ -53,10 +59,13 @@ var cmdPorts = command{
 	examples: []string{
 		"qwe ports -ports 80,443,8000-8010 -timeout 1 example.com",
 		"qwe ports -l hosts.txt -c 50 -rate 100",
+		"qwe ports -l hosts.txt -format pdf -o out/",
 	},
-	flags:   netFlags | fTimeout | fPorts,
-	timeout: 2 * time.Second,
-	ports:   joinPorts(ports.Full),
+	flags:    netFlags | fTimeout | fPorts | fOut | fFormat,
+	timeout:  2 * time.Second,
+	ports:    joinPorts(ports.Full),
+	outHelp:  defaultOutHelp + "; used with -format",
+	noFormat: "stdout only",
 }
 
 var cmdPaths = command{
@@ -68,10 +77,12 @@ var cmdPaths = command{
 		"qwe paths example.com",
 		"qwe paths -w words.txt -o out/endpoints https://example.com:8443",
 		"qwe paths -profile full -statuses 200,401,403 -rate 20 example.com",
+		"qwe paths -format csv,html -o out/ example.com",
 	},
-	flags:   netFlags | fTimeout | fInsecure | fWordlist | fOut | fStatuses | fProfile,
-	timeout: 5 * time.Second,
-	out:     filepath.Join("output", "endpoints"),
+	flags:    netFlags | fTimeout | fInsecure | fWordlist | fOut | fStatuses | fProfile | fFormat,
+	timeout:  5 * time.Second,
+	out:      filepath.Join("output", "endpoints"),
+	noFormat: "<target>.csv and summary.csv",
 }
 
 // orderedPrinter prints results in input order as soon as they are ready.
@@ -105,6 +116,7 @@ func jsonLine(v any) string {
 }
 
 func runCheck(ctx context.Context, env Env, o *options, args []string) (int, error) {
+	started := env.Now()
 	ts, err := targets(o, args)
 	if err != nil {
 		return ExitUsage, err
@@ -113,7 +125,9 @@ func runCheck(ctx context.Context, env Env, o *options, args []string) (int, err
 	if err != nil {
 		return ExitUsage, err
 	}
-	ts, _ = r.inScope(ctx, ts)
+	warnOutWithoutFormat(r.con, o)
+	nTargets := len(ts)
+	ts, skipped := r.inScope(ctx, ts)
 	type job struct {
 		i   int
 		url string
@@ -180,7 +194,24 @@ loop:
 	close(work)
 	wg.Wait()
 	prog.End()
-	if ctx.Err() != nil {
+	interrupted := ctx.Err() != nil
+	if o.format.set {
+		var fs []probe.Finding
+		for _, f := range results {
+			if f.URL != "" { // probed (not skipped by an interrupt)
+				fs = append(fs, f)
+			}
+		}
+		m := runMeta(env, "check", started, nTargets, interrupted)
+		stats := []report.Stat{
+			{Label: "Skipped", Value: strconv.Itoa(skipped)},
+			{Label: "Results", Value: fmt.Sprintf("%d (%s)", len(fs), report.StatusCounts(fs))},
+		}
+		if err := writeFormats(r.con, outDir(o, started), o.format.f, findingsOutput(m, stats, fs)); err != nil {
+			return ExitFail, err
+		}
+	}
+	if interrupted {
 		return ExitInterrupted, nil
 	}
 	return ExitOK, nil
@@ -191,9 +222,24 @@ func runResolve(ctx context.Context, env Env, o *options, args []string) (int, e
 	if err != nil {
 		return ExitUsage, err
 	}
+	started := env.Now()
 	con := &console{stdout: env.Stdout, stderr: env.Stderr, silent: o.silent}
+	warnOutWithoutFormat(con, o)
 	timeout := o.timeout.d
 	failed := false
+	var recs []resolveRecord
+	// finish writes the -format files (also after an interrupt) and
+	// returns code, or ExitFail when a file could not be written.
+	finish := func(code int) (int, error) {
+		if !o.format.set {
+			return code, nil
+		}
+		m := runMeta(env, "resolve", started, len(ts), ctx.Err() != nil)
+		if err := writeFormats(con, outDir(o, started), o.format.f, resolveOutput(m, recs)); err != nil {
+			return ExitFail, err
+		}
+		return code, nil
+	}
 	seen := map[string]bool{}
 	for _, t := range ts {
 		host := t.Host
@@ -206,9 +252,10 @@ func runResolve(ctx context.Context, env Env, o *options, args []string) (int, e
 		if err != nil {
 			cancel()
 			con.Err("ERR\t" + host + "\t" + oneLine(err.Error()))
+			recs = append(recs, resolveRecord{Host: host, Error: oneLine(err.Error())})
 			failed = true
 			if ctx.Err() != nil {
-				return ExitInterrupted, nil
+				return finish(ExitInterrupted)
 			}
 			continue
 		}
@@ -217,6 +264,7 @@ func runResolve(ctx context.Context, env Env, o *options, args []string) (int, e
 			if names, err := env.Resolver.LookupAddr(lctx, ip.String()); err == nil && len(names) > 0 {
 				ptr = strings.TrimSuffix(names[0], ".")
 			}
+			recs = append(recs, resolveRecord{Host: host, Address: ip.String(), PTR: ptr})
 			if o.json {
 				con.Out(jsonLine(map[string]string{"host": host, "address": ip.String(), "ptr": ptr}))
 			} else {
@@ -226,9 +274,58 @@ func runResolve(ctx context.Context, env Env, o *options, args []string) (int, e
 		cancel()
 	}
 	if failed {
-		return ExitFail, nil
+		return finish(ExitFail)
 	}
-	return ExitOK, nil
+	return finish(ExitOK)
+}
+
+// resolveRecord is one resolve result: an address with its reverse name,
+// or the lookup error of a host.
+type resolveRecord struct {
+	Host    string `json:"host"`
+	Address string `json:"address,omitempty"`
+	PTR     string `json:"ptr"`
+	Error   string `json:"error,omitempty"`
+}
+
+// resolveOutput is the -format output of resolve.
+func resolveOutput(m report.Meta, recs []resolveRecord) report.Output {
+	if recs == nil {
+		recs = []resolveRecord{}
+	}
+	hosts := make([]string, len(recs))
+	rows := make([]report.Row, len(recs))
+	csvRows := make([][]string, len(recs))
+	failed := 0
+	for i, x := range recs {
+		hosts[i] = x.Host
+		cells := []string{report.Cell(x.Host), report.Cell(x.Address), report.Cell(x.PTR), report.Cell(x.Error)}
+		rows[i] = report.Row{Cells: cells}
+		if x.Error != "" {
+			rows[i].Group = "err"
+			failed++
+		}
+		csvRows[i] = make([]string, len(cells))
+		for j, c := range cells {
+			csvRows[i][j] = report.CSVCell(c)
+		}
+	}
+	t := report.Table{
+		Meta: m,
+		Stats: []report.Stat{
+			{Label: "Addresses", Value: strconv.Itoa(len(recs) - failed)},
+			{Label: "Failed", Value: strconv.Itoa(failed)},
+		},
+		Columns: []report.Column{
+			{Name: "host", Width: 25}, {Name: "address", Width: 20},
+			{Name: "ptr", Width: 25}, {Name: "error", Width: 30},
+		},
+		Hosts: report.GroupRows(hosts, rows),
+	}
+	return report.Output{
+		Table: t, JSON: report.NewResultsJSON(m, recs),
+		CSVHeader: []string{"host", "address", "ptr", "error"}, CSVRows: csvRows,
+	}
 }
 
 func runPorts(ctx context.Context, env Env, o *options, args []string) (int, error) {
@@ -240,13 +337,28 @@ func runPorts(ctx context.Context, env Env, o *options, args []string) (int, err
 	if err != nil {
 		return ExitUsage, err
 	}
+	started := env.Now()
 	r, err := newRuntime(env, o)
 	if err != nil {
 		return ExitUsage, err
 	}
-	ts, _ = r.inScope(ctx, ts)
+	warnOutWithoutFormat(r.con, o)
+	nTargets := len(ts)
+	ts, skipped := r.inScope(ctx, ts)
 	prog := r.con.Phase("ports", len(ts)*len(ps))
-	defer prog.End()
+	var recs []portRecord
+	// finish writes the -format files (also after an interrupt).
+	finish := func(code int) (int, error) {
+		prog.End()
+		if !o.format.set {
+			return code, nil
+		}
+		m := runMeta(env, "ports", started, nTargets, ctx.Err() != nil)
+		if err := writeFormats(r.con, outDir(o, started), o.format.f, portsOutput(m, len(ps), skipped, recs)); err != nil {
+			return ExitFail, err
+		}
+		return code, nil
+	}
 	seen := map[string]bool{}
 	for _, t := range ts {
 		if seen[t.Host] {
@@ -257,17 +369,19 @@ func runPorts(ctx context.Context, env Env, o *options, args []string) (int, err
 			Dialer: r.dialer, Limiter: r.limiter, Concurrency: o.conc, OnDone: prog.Inc,
 		})
 		if ctx.Err() != nil {
-			return ExitInterrupted, nil
+			return finish(ExitInterrupted)
 		}
 		if len(open) == 0 {
+			recs = append(recs, portRecord{Host: t.Host, State: noOpenPorts})
 			if o.json {
 				r.con.Out(jsonLine(map[string]any{"host": t.Host, "open": []int{}}))
 			} else {
-				r.con.Out(t.Host + "\tno open ports in requested set")
+				r.con.Out(t.Host + "\t" + noOpenPorts)
 			}
 			continue
 		}
 		for _, p := range open {
+			recs = append(recs, portRecord{Host: t.Host, Port: p, State: "open"})
 			if o.json {
 				r.con.Out(jsonLine(map[string]any{"host": t.Host, "port": p}))
 			} else {
@@ -275,7 +389,52 @@ func runPorts(ctx context.Context, env Env, o *options, args []string) (int, err
 			}
 		}
 	}
-	return ExitOK, nil
+	return finish(ExitOK)
+}
+
+const noOpenPorts = "no open ports in requested set"
+
+// portRecord is one ports result: an open port, or a host without one.
+type portRecord struct {
+	Host  string `json:"host"`
+	Port  int    `json:"port,omitempty"`
+	State string `json:"state"` // "open" or noOpenPorts
+}
+
+// portsOutput is the -format output of ports.
+func portsOutput(m report.Meta, nPorts, skipped int, recs []portRecord) report.Output {
+	if recs == nil {
+		recs = []portRecord{}
+	}
+	hosts := make([]string, len(recs))
+	rows := make([]report.Row, len(recs))
+	csvRows := make([][]string, len(recs))
+	open, openHosts := 0, map[string]bool{}
+	for i, x := range recs {
+		hosts[i] = x.Host
+		port := ""
+		if x.Port != 0 {
+			port = strconv.Itoa(x.Port)
+			open++
+			openHosts[x.Host] = true
+		}
+		rows[i] = report.Row{Cells: []string{report.Cell(x.Host), port, x.State}}
+		csvRows[i] = []string{report.CSVCell(report.Cell(x.Host)), port, x.State}
+	}
+	t := report.Table{
+		Meta: m,
+		Stats: []report.Stat{
+			{Label: "Skipped", Value: strconv.Itoa(skipped)},
+			{Label: "Ports", Value: fmt.Sprintf("%d per host", nPorts)},
+			{Label: "Open ports", Value: fmt.Sprintf("%d on %d host(s)", open, len(openHosts))},
+		},
+		Columns: []report.Column{{Name: "host", Width: 50}, {Name: "port", Width: 15, Kind: "num"}, {Name: "state", Width: 35}},
+		Hosts:   report.GroupRows(hosts, rows),
+	}
+	return report.Output{
+		Table: t, JSON: report.NewResultsJSON(m, recs),
+		CSVHeader: []string{"host", "port", "state"}, CSVRows: csvRows,
+	}
 }
 
 // loadWords returns the cleaned wordlist selected by -w / -profile.
@@ -345,12 +504,18 @@ func runPaths(ctx context.Context, env Env, o *options, args []string) (int, err
 	if err != nil {
 		return ExitUsage, err
 	}
+	started := env.Now()
 	if err := report.MkdirAll(o.out); err != nil {
 		return ExitFail, fmt.Errorf("output dir: %v", err)
 	}
-	ts, _ = r.inScope(ctx, ts)
+	nTargets := len(ts)
+	ts, skipped := r.inScope(ctx, ts)
+	// Without -format paths writes its 1.0.1 CSV files; with it, the CSV
+	// files only when csv is selected.
+	writeCSV := !o.format.set || o.format.f.CSV
 
 	var all []probe.Finding
+	filtered, noBase := 0, 0
 	names := newNameSet("summary.csv")
 	prog := r.con.Phase("paths", len(ts)*len(words))
 	defer prog.End()
@@ -360,20 +525,30 @@ func runPaths(ctx context.Context, env Env, o *options, args []string) (int, err
 			res = paths.Enumerate(ctx, base.URL, words, paths.Options{
 				Client: r.client, Concurrency: o.conc, Statuses: statuses, OnDone: prog.Inc,
 			})
+		} else {
+			noBase++
 		}
 		all = append(all, res.Findings...)
-		name := names.unique(target.SafeOutputName(t.Raw), ".csv")
-		outPath, err := report.SafeJoin(o.out, name)
-		if err != nil {
-			return ExitFail, err
-		}
-		if err := report.WriteCSV(outPath, res.Findings); err != nil {
-			return ExitFail, err
+		filtered += res.Filtered
+		outPath := "-"
+		if writeCSV {
+			name := names.unique(target.SafeOutputName(t.Raw), ".csv")
+			outPath, err = report.SafeJoin(o.out, name)
+			if err != nil {
+				return ExitFail, err
+			}
+			if err := report.WriteCSV(outPath, res.Findings); err != nil {
+				return ExitFail, err
+			}
 		}
 		if o.json {
+			csvPath := outPath
+			if !writeCSV {
+				csvPath = ""
+			}
 			r.con.Out(jsonLine(map[string]any{
 				"target": t.Raw, "base": res.Base, "findings": len(res.Findings),
-				"soft404_filtered": res.Filtered, "csv": outPath,
+				"soft404_filtered": res.Filtered, "csv": csvPath,
 			}))
 		} else {
 			r.con.Out(fmt.Sprintf("%s\t%d findings\t%s", t.Raw, len(res.Findings), outPath))
@@ -385,8 +560,24 @@ func runPaths(ctx context.Context, env Env, o *options, args []string) (int, err
 			break
 		}
 	}
-	if err := report.WriteCSV(filepath.Join(o.out, "summary.csv"), all); err != nil {
-		return ExitFail, err
+	if writeCSV {
+		if err := report.WriteCSV(filepath.Join(o.out, "summary.csv"), all); err != nil {
+			return ExitFail, err
+		}
+	}
+	if o.format.set {
+		m := runMeta(env, "paths", started, nTargets, ctx.Err() != nil)
+		stats := []report.Stat{
+			{Label: "Skipped", Value: strconv.Itoa(skipped)},
+			{Label: "No live base", Value: strconv.Itoa(noBase)},
+			{Label: "Findings", Value: fmt.Sprintf("%d (%s)", len(all), report.StatusCounts(all))},
+			{Label: "Soft-404", Value: fmt.Sprintf("%d filtered", filtered)},
+		}
+		out := findingsOutput(m, stats, all)
+		out.CSVHeader = nil // paths writes <target>.csv and summary.csv itself
+		if err := writeFormats(r.con, o.out, o.format.f, out); err != nil {
+			return ExitFail, err
+		}
 	}
 	if ctx.Err() != nil {
 		return ExitInterrupted, nil

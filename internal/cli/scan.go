@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"net"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,9 +28,10 @@ var cmdScan = command{
 		"qwe -scope scope.txt -l targets.txt -rate 20 -c 10",
 		"qwe -json -silent https://example.com:8443 > findings.jsonl",
 	},
-	flags:     netFlags | fTimeout | fInsecure | fPorts | fWordlist | fOut | fStatuses | fProfile,
+	flags:     netFlags | fTimeout | fInsecure | fPorts | fWordlist | fOut | fStatuses | fProfile | fFormat,
 	timeout:   5 * time.Second,
-	outHelp:   "qwe-out/<YYYYmmdd-HHMMSS> under the current directory",
+	outHelp:   defaultOutHelp,
+	noFormat:  "report.html, findings.json, findings.csv and summary.txt",
 	portsHelp: "from -profile: quick " + joinPorts(ports.Quick) + "; full " + joinPorts(ports.Full),
 }
 
@@ -165,10 +165,7 @@ func runScan(ctx context.Context, env Env, o *options, args []string) (int, erro
 	if err != nil {
 		return ExitUsage, err
 	}
-	outDir := o.out
-	if outDir == "" {
-		outDir = filepath.Join("qwe-out", started.Format("20060102-150405"))
-	}
+	outDir := outDir(o, started)
 
 	sum := report.Summary{Version: VersionString(), Started: started, Targets: len(ts)}
 	var findings []probe.Finding
@@ -297,8 +294,17 @@ func runScan(ctx context.Context, env Env, o *options, args []string) (int, erro
 	all := append([]probe.Finding(nil), findings...)
 	fmu.Unlock()
 	sum.Paths = report.CountPaths(all)
-	htmlPath, werr := report.WriteAll(outDir, report.Data{Summary: sum, Findings: all})
-	sum.Report = htmlPath
+	d := report.Data{Summary: sum, Findings: all}
+	var reportPath string
+	var werr error
+	if o.format.set {
+		var pdfErr error
+		reportPath, pdfErr, werr = report.WriteScan(outDir, d, o.format.f)
+		warnPDF(r.con, pdfErr)
+	} else {
+		reportPath, werr = report.WriteAll(outDir, d) // 1.0.1 output
+	}
+	sum.Report = reportPath
 	r.con.Block("\n" + report.SummaryText(sum))
 	if werr != nil {
 		return ExitFail, werr
