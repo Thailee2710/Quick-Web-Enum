@@ -1,0 +1,3 @@
+THIRD_PARTY_NOTICES text eol=lf
+internal/report/fonts/OFL.txt text eol=lf
+internal/report/fonts/*.ttf binary
